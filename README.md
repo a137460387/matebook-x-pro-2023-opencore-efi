@@ -1,6 +1,6 @@
 # Huawei MateBook X Pro 2023 — OpenCore EFI
 
-**当前版本：v2.9.1**（2026-11-28）— 修复电池状态偶发永久停摆：HuaweiECBattery poll timer 的 sync 分支在 `timerDelta∈[9,54]` 时 uint32 下溢，把 timer 排到约 49 天后；钳制 delay 后 Debug 插桩版 30 分钟 919 次触发窗口零停摆验证通过。efi-sequoia 更新为含修复的 Release 1.4.2，调试参数已移除。详见 [CHANGELOG.md](CHANGELOG.md)。
+**当前版本：v2.10.0**（2026-12-01）— WiFi 驱动升级 ForbiddenItlwm 0.7.0-beta.1 + boot-args 精简 27→9 项（删除整套 `-itlawdl*` 默认化参数）。已知问题：`-btleadv` 在本机触发 Lilu multiroute panic（BTLEAdvFixup 0.9.9/0.9.3 两版同现，panic 栈为证），保持 `-btleadvoff`，AirDrop 实测仍可用。详见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 适用机型
 - Huawei MateBook X Pro 2023（i7-1360P / Iris Xe）
