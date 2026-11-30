@@ -1,5 +1,22 @@
 # Changelog
 
+## v2.10.0 (2026-12-01)
+- feat: WiFi 驱动升级 ForbiddenItlwm 0.6.0 → 0.7.0-beta.1（efi-sequoia），消除旧版 AWDL 调度器长期高占空空转
+- 证据：升级前 `dmesg` 持续刷 `LQM-WiFi:AWDL Active Time 4558ms(75%)` + 每秒 `Did not get AW start event` 告警；升级后该两类日志消失，`ifconfig awdl0` 为 `inactive`、日志转为 `AWDL is Off`（空闲时真正休眠）
+- chore: boot-args 精简 27 → 9 项，删除整套 `-itlawdl*`/`itlawdl*=N`（上游 0.7.0 BOOT-FLAGS.md 确认这些已转为驱动内置默认值）+ 无效的 `-btlfxa2dpcheck`（上游查无定义）
+- **known-issue: AirDrop 的 BLE 广播（`-btleadv`）在本机触发 kernel panic，BTLEAdvFixup 0.9.9 与 0.9.3 两版同现，故 boot-args 保持 `-btleadvoff`（AirDrop BLE 关闭）**
+  - panic 原文：`panic(... caller ...): Lilu   patcher: @ previous plugin had short jump type on a multiroute function, this is not allowed`
+  - 崩溃栈：`Lilu KernelPatcher::routeMultiple` ← `org.forbiddenitlwm.BTLEAdvFixup ::$_0::__invoke`（patcher 在初始化 bluetoothd multiroute 时崩，发生在系统启动早期 `Mac OS version: Not yet set`）
+  - 两份 panic 实证：`Kernel-2026-12-01-044510.panic`（BTLEAdvFixup **0.9.9** + `-btleadv`）、`Kernel-2026-12-01-050213.panic`（**0.9.3** + `-btleadv`），崩溃点字节级相同；boot-args 均含 `keepsyms=1`
+  - 根因判定：**已证实**是 Lilu multiroute 路由冲突（某个先加载的 Lilu 插件已用 short-jump 路由同一函数），**非** BTLEAdvFixup 与 15.8.3 的版本不兼容（两版 strings 均无硬编码系统版本串，排除版本匹配失败假设）
+  - **待验证**：具体哪个「previous plugin」占用了该 multiroute 未锁定；同机加载 17 个 Lilu 插件，蓝牙相关且先于 BTLEAdvFixup 的有 `BlueToolFixup`(序3)、`IntelBTPatcher`(序7，patch `IOBluetoothHostController::FindQueuedRequest`)，为头号嫌疑但无直接证据，留待上游符号分析
+  - 止损状态：`-btleadvoff` 下 patcher 不路由 bluetoothd，panic 触发路径消失，WiFi（不依赖 `-btleadv`）完全不受影响
+  - AirDrop 实测：内置盘最终配置（0.7.0 + BTLEAdvFixup 0.9.3 + `-btleadvoff`）重启后 AirDrop 向 iPhone 传照片成功（BLE 发现走其它路径），故 `-btleadvoff` 关闭 BTLEAdvFixup 对 AirDrop 无实际影响
+  - 上游反馈：已整理 issue 草稿（环境 + 复现 + panic 栈 + Lilu 插件清单），待提交 retropineaple/ForbiddenItlwm
+- 版本取舍：BTLEAdvFixup 本机现用 0.9.3（0.9.9 本地副本已全部清除，因 panic 下版本无差别未重新下载）；ForbiddenItlwm 0.7.0 保留
+- 仅 efi-sequoia 更新（已本机实测重启）；efi-tahoe 未动
+- 回滚备份：`config.plist.sequoia.bak-pre-bootargs-20261201-043457`（精简前完整 27 项 boot-args）
+
 ## v2.9.1 (2026-11-28)
 - fix: 电池状态偶发永久停摆（HuaweiECBattery poll timer 被排到约 49 天后）—— efi-sequoia 的 HuaweiECBattery.kext 更新为含下溢修复的 Release 1.4.2
 - 根因：BatteryManager sync 分支 `NormalPollInterval(10000) - (2+timerDelta)*QuickPollInterval(1000)` 在 `timerDelta∈[9,54]` 时 uint32 下溢（10000-(2+9)*1000 = -1000 → 4294966296ms），`setTimeoutMS` 返回成功但 timer 实际排到约 49 天后，不再触发
