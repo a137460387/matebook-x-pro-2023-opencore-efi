@@ -1,6 +1,6 @@
 # Huawei MateBook X Pro 2023 — OpenCore EFI
 
-**当前版本：v2.11.0**（2026-12-01）— **efi-tahoe 全量同步 Sequoia 修复（7 项，未实机验证）**：WhateverXe 0.8.6、Goodix SSDT+D0 修复、SMCLightSensor 禁用、MinKernel 20.0.0、USBMap、HuaweiECBattery 整组、Intel BT 2.5.3。回滚点 tag `tahoe-pre-sync-20261201`。v2.10.1：裁剪冗余 `BTLEAdvFixup`，`-btleadv` panic 根因定位为 IntelBTPatcher 与 BTLEAdvFixup 路由同一组 IOUSBHostFamily 函数。详见 [CHANGELOG.md](CHANGELOG.md)。
+**当前版本：v2.11.1**（2026-12-01）— **efi-sequoia 配置审计后清理**：`ROM` 字段改 `<data>`（修 OC schema）、ECEnabler 换回上游 1.0.6 正式版（去除诊断属性）、文档脱敏。无功能变更，未实机验证。v2.11.0：efi-tahoe 全量同步 Sequoia 修复（7 项，未实机验证）：WhateverXe 0.8.6、Goodix SSDT+D0 修复、SMCLightSensor 禁用、MinKernel 20.0.0、USBMap、HuaweiECBattery 整组、Intel BT 2.5.3。回滚点 tag `tahoe-pre-sync-20261201`。v2.10.1：裁剪冗余 `BTLEAdvFixup`，`-btleadv` panic 根因定位为 IntelBTPatcher 与 BTLEAdvFixup 路由同一组 IOUSBHostFamily 函数。详见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 适用机型
 - Huawei MateBook X Pro 2023（i7-1360P / Iris Xe）
@@ -34,7 +34,7 @@
 - OpenCore 1.0.x
 - Lilu
 - VirtualSMC
-- ECEnabler（诊断增强版，含 ECEDIAG 属性用于调试）
+- ECEnabler 1.0.6（上游正式版；HuaweiECBattery 经 ACPICA 读 EC 依赖它解除 256 字节偏移限制）
 - HuaweiECBattery（自研，基于 VirtualSMC SMCBatteryManager fork）
 
 ## 安装方法

@@ -1,5 +1,13 @@
 # Changelog
 
+## v2.11.1 (2026-12-01)
+- hygiene: efi-sequoia 全量配置审计后的三项清理（无功能变更，**未实机重启验证**）
+  1. `config.plist` `PlatformInfo.Generic.ROM` 由 `<string>REPLACE_ME</string>` 改为 `<data></data>`（与 efi-tahoe 一致）。原写法不符合 OC schema（`ROM` 须为 data），是 `ocvalidate` 唯一会报错项；`plutil` 宽松所以之前未暴露
+  2. `docs/upstream-issue-btleadvfixup-panic.md:62` 主机名/设备名改占位符（该行是脱敏提醒，但自身把真实主机名写进了公开仓库）
+  3. ECEnabler：自制裁剪诊断版（`com.1Revenger1.ECEnabler.diag` / `ECEnablerDiag`，67 KB，25 个 `ECEDIAG_*` ioreg 属性 + 额外 patch `AppleACPIPlatform`）换回上游 1.0.6 正式 release（29 KB，`ECEnabler`）。依据：两者核心 patch 符号 `AppleACPIEC::ecSpaceHandler`×2 与 `OSBundleLibraries` 完全一致；诊断模块是早期调电池驱动时硬编码 `HWEC.B0CT…EPWS` 的探测代码，HuaweiECBattery 现自行经 `AcpiEvaluateObject` 读 `ECCD`/`ECBM`，纯冗余。二进制 sha256 `af2a3a6790a3…`；上游 zip sha256 `e21149519856…`。`_CodeSignature/CodeResources`（本地构建的空壳）一并删除
+- 审计中确认但**未处理**的事实：OpenCore 5 个二进制全部是 `dortania/build-repo` macOS runner 的 **DEBUG** 构建（PDB 路径 `…/DEBUG_XCODE5/…`），`Misc.Debug` 为 DEBUG 全开配置（`Target=0x43` 含 FileLog，`SysReport=true`），每次启动向 ESP 写日志。切换 RELEASE 需先定位精确 commit（本地 `OpenCore.efi` 不匹配 acidanthera 官方 1.0.0–1.0.8 任何 release；属 1.0.8 master 2026-09 区间 nightly），另行处理
+- 审计报告其余结论：无 panic / 功能失效级缺陷；`ig-platform-id` 与 ECDT Delete 在当前 config 中本就不存在（WhateverXe 走 `WhateverXeDeviceSelection`）；电池下溢修复经反汇编 `0x4a8c–0x4aaa` 证实；HT 内核补丁与 CpuTopologyRebuild 上游 `patches_ht.plist` 逐字节一致
+
 ## v2.11.0 (2026-12-01)
 - **efi-tahoe 全量同步 efi-sequoia 的修复（7 项，每项独立 commit）**。回滚点：tag `tahoe-pre-sync-20261201`。**全部未实机验证**——无 Tahoe 环境，仅确认配置与二进制同步，不宣称任何功能正常。
   1. WhateverXe 0.8.0 → 0.8.6（冷启动 eDP 花屏修复；二进制 sha256 与 Sequoia 一致）

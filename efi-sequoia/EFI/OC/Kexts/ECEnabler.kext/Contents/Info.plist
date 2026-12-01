@@ -3,13 +3,13 @@
 <plist version="1.0">
 <dict>
 	<key>BuildMachineOSBuild</key>
-	<string>24H241</string>
+	<string>23H626</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleExecutable</key>
 	<string>ECEnabler</string>
 	<key>CFBundleIdentifier</key>
-	<string>com.1Revenger1.ECEnabler.diag</string>
+	<string>com.1Revenger1.ECEnabler</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
@@ -27,29 +27,29 @@
 	<key>DTCompiler</key>
 	<string>com.apple.compilers.llvm.clang.1_0</string>
 	<key>DTPlatformBuild</key>
-	<string>24F74</string>
+	<string></string>
 	<key>DTPlatformName</key>
 	<string>macosx</string>
 	<key>DTPlatformVersion</key>
-	<string>15.5</string>
+	<string>14.2</string>
 	<key>DTSDKBuild</key>
-	<string>24F74</string>
+	<string>23C53</string>
 	<key>DTSDKName</key>
-	<string>macosx15.5</string>
+	<string>macosx14.2</string>
 	<key>DTXcode</key>
-	<string>1640</string>
+	<string>1520</string>
 	<key>DTXcodeBuild</key>
-	<string>16F6</string>
+	<string>15C500b</string>
 	<key>IOKitPersonalities</key>
 	<dict>
-		<key>com.1Revenger1.ECEnabler.diag</key>
+		<key>com.1Revenger1.ECEnabler</key>
 		<dict>
 			<key>CFBundleIdentifier</key>
-			<string>com.1Revenger1.ECEnabler.diag</string>
+			<string>com.1Revenger1.ECEnabler</string>
 			<key>IOClass</key>
-			<string>ECEnablerDiag</string>
+			<string>ECEnabler</string>
 			<key>IOClassCategory</key>
-			<string>ECEnablerDiag</string>
+			<string>ECEnabler</string>
 			<key>IOProviderClass</key>
 			<string>IOResources</string>
 			<key>IOResourceMatch</key>

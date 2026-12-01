@@ -59,4 +59,4 @@ Kernel Extensions in backtrace:
 - 两份完整 panic log（本机 `/Library/Logs/DiagnosticReports/Retired/Kernel-2026-12-01-044510.panic` 与 `...-050213.panic`）
 - 完整 Lilu 插件清单与加载顺序
 
-> ⚠️ 提交前脱敏：原始 panic log 含主机名（`luoguangyudeMacBook-Pro`）、设备名（`Luo-iPhone`）、内网 IP（`192.168.31.x`）、MAC 地址、WiFi SSID/BSSID。filing 到公开 issue 前务必替换为占位符。
+> ⚠️ 提交前脱敏：原始 panic log 含主机名（`<HOSTNAME>`）、设备名（`<DEVICE-NAME>`）、内网 IP（`192.168.31.x`）、MAC 地址、WiFi SSID/BSSID。filing 到公开 issue 前务必替换为占位符。
