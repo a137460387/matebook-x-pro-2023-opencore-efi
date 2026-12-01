@@ -8,6 +8,7 @@
 - efi-tahoe 无需变更（本就不含 BTLEAdvFixup）
 - ESP 回滚备份：`config.plist.bak-pre-btleadv-cut-20261201-082509`（ESP `/EFI/OC/` 内）
 - 蓝牙最小集合：IntelBluetoothFirmware + BlueToolFixup + IntelBTPatcher（4→3）
+- **重启验证通过**（MateBook X Pro 2023 / macOS 15.8.3，重启后 up 4 min 取证）：`kmutil showloaded | grep -c BTLEAdv` = 0；`kern.bootargs` 为 8 项、无 `-btleadvoff`；BlueToolFixup / IntelBTPatcher / IntelBluetoothFirmware 仍加载；`system_profiler` 控制器 State:On、Vendor ID 0x004C、HUAWEI Mouse + iPhone + AirPods×2 均在配对列表；本次启动无新 panic（最新 panic 文件仍为 `Kernel-2026-12-01-050213.panic`）；AirDrop 实测可用（用户手动实测）
 
 ## v2.10.0 (2026-12-01)
 - feat: WiFi 驱动升级 ForbiddenItlwm 0.6.0 → 0.7.0-beta.1（efi-sequoia），消除旧版 AWDL 调度器长期高占空空转
