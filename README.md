@@ -1,6 +1,6 @@
 # Huawei MateBook X Pro 2023 — OpenCore EFI
 
-**当前版本：v2.10.1**（2026-12-01）— 裁剪冗余 `BTLEAdvFixup`（`-btleadvoff` 下零路由，已证实），boot-args 去掉 `-btleadvoff`（9→8 项）；蓝牙最小集合 3 个 kext。`-btleadv` panic 根因已定位：IntelBTPatcher 与 BTLEAdvFixup 路由同一组 IOUSBHostFamily 函数（Short 跳转冲突），二者互斥。详见 [CHANGELOG.md](CHANGELOG.md)。
+**当前版本：v2.11.0**（2026-12-01）— **efi-tahoe 全量同步 Sequoia 修复（7 项，未实机验证）**：WhateverXe 0.8.6、Goodix SSDT+D0 修复、SMCLightSensor 禁用、MinKernel 20.0.0、USBMap、HuaweiECBattery 整组、Intel BT 2.5.3。回滚点 tag `tahoe-pre-sync-20261201`。v2.10.1：裁剪冗余 `BTLEAdvFixup`，`-btleadv` panic 根因定位为 IntelBTPatcher 与 BTLEAdvFixup 路由同一组 IOUSBHostFamily 函数。详见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 适用机型
 - Huawei MateBook X Pro 2023（i7-1360P / Iris Xe）
@@ -10,7 +10,7 @@
 - macOS Sequoia 15.x（已验证 15.8.3）→ `efi-sequoia/`
 - macOS Tahoe 26.x（需 WhateverXe 显卡加速包）→ `efi-tahoe/`
 
-第一次安装更建议先用 Sequoia。Tahoe 因系统不再自带 AppleHDA，参考 EFI 里没有 AppleALC，内置扬声器和麦克风可能没有声音。
+第一次安装更建议先用 Sequoia。Tahoe 因系统不再自带 AppleHDA，参考 EFI 里没有 AppleALC，内置扬声器和麦克风可能没有声音。**`efi-tahoe/` 全部配置为静态同步，从未在 Tahoe 实机验证过**；自研 HuaweiECBattery 跨 Darwin 24→25 的兼容性未知。
 
 ## 功能状态
 | 功能 | 状态 |

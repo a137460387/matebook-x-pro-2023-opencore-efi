@@ -1,5 +1,22 @@
 # Changelog
 
+## v2.11.0 (2026-12-01)
+- **efi-tahoe 全量同步 efi-sequoia 的修复（7 项，每项独立 commit）**。回滚点：tag `tahoe-pre-sync-20261201`。**全部未实机验证**——无 Tahoe 环境，仅确认配置与二进制同步，不宣称任何功能正常。
+  1. WhateverXe 0.8.0 → 0.8.6（冷启动 eDP 花屏修复；二进制 sha256 与 Sequoia 一致）
+  2. Goodix 触控板/触屏：补 `SSDT-TPD0/TPL1` + 拷贝 Sequoia 定制 VoodooI2C（含 3 插件，PMCSR D0 上电 50ms）+ VoodooI2CHID（reset 超时 12s→2s）；config 加 2 条 ACPI Add
+  3. SMCLightSensor `Enabled=false`（ALSD 隐藏 ACPI0008 时不应启用，与 Sequoia 一致）
+  4. WhateverXe `MinKernel` 25.7.0 → 20.0.0（与 Sequoia 一致；原值导致 26.0–26.6 完全不注入）
+  5. USB：禁用 USBToolBox + UTBMap，启用 USBMap（10/10 端口映射与原 UTBMap 逐项核对一致后才切换）
+  6. 电池整组：HuaweiECBattery 1.4.2 + `SSDT-BATT/Q38` + 2 条 ACPI Patch（`BAT0 _STA→XSTA`、`HWEC _Q38→XQ38`）+ SMCBatteryManager `Enabled=false`
+  7. IntelBTPatcher / IntelBluetoothFirmware 2.5.0 → 2.5.3
+- 同步后静态核对：两套 `ACPI.Add` 15/15、`ACPI.Patch` 54/54 完全一致；`Kernel.Add` 差异仅剩 AppleALC（Sequoia 独有）/ ForbiddenItlwm vs itlwm / PS2 Mouse+Trackpad 启用状态；boot-args 差异仅 `-ibtcompatbeta revpatch=sbvmm`；Tahoe 独有 `apfs_aligned.efi` + `EnableJumpstart=false`（原配置，未动）
+- **明确记录的风险（全部未验证）**：
+  - 自研 HuaweiECBattery 1.4.2 基于 macOS 15.5 SDK 构建，仅在 Darwin 24.6 实测；**跨 Darwin 24→25 能否加载、能否读取 HWEC EC 未知**，为本次同步风险最高项
+  - WhateverXe 0.8.6 的冷启动修复仅在 Darwin 24.6 实测；**MinKernel 下调后 26.0–26.6 能否加载并驱动 Iris Xe 未知**；原 `25.7.0` 下限可能是上游对 Tahoe 的真实要求，未找到 release-note 证据
+  - 定制 VoodooI2C 二进制仅在 Darwin 24.6 实测
+  - 未运行 `ocvalidate`（本机无该工具）
+- 其他机器：历史已在 v2.10.1 后重写（清除 GitHub 历史中的 SMBIOS），其他 clone 需 `git fetch && git reset --hard origin/main && git fetch --tags --force`
+
 ## v2.10.1 (2026-12-01)
 - chore: 裁剪冗余蓝牙 kext —— efi-sequoia 的 `BTLEAdvFixup.kext` 改为 `Enabled=false`（保留条目便于回滚），boot-args 去掉 `-btleadvoff`（9→8 项，该参数仅被 BTLEAdvFixup 解析）
 - 依据（反汇编 BTLEAdvFixup 0.9.3 + Lilu 源码核对）：`-btleadvoff` 下 `onPatcherLoad` 回调第一条有效指令即 `PE_parse_boot_argn("-btleadv")` 失败 → 直接 ret，**零路由**；运行时佐证：ioreg 全树无任何 `BTLEAdv*` 属性、`BTLEAdvFixup` IOService 节点未注册。即该 kext 此前只是"已加载但零功能"
