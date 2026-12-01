@@ -15,7 +15,8 @@
   | `OpenRuntime.efi` | `12b9c3048bf4cd21` |
   | `OpenCanopy.efi` | `2f1e051b8339803e` |
   | `ResetNvramEntry.efi` | `5217eff381595ecd` |
-- ESP 操作建议（本 commit 不涉及 ESP，需手动同步）：先把 ESP 上现有 `EFI/BOOT/BOOTx64.efi` 和 `EFI/OC/{OpenCore.efi,Drivers/*.efi}` 备份到 `EFI/OC/backup-debug-20261201/`，再覆盖；同时清掉 ESP 根目录累积的 `opencore-*.txt` 和 SysReport 目录
+- **内置盘 ESP 已同步（2026-12-01，尚未重启验证）**：DEBUG 状态备份在 ESP `EFI/OC/backup-debug-20261201/`（5 个 OC 二进制 + `HfsPlus.efi` + `config.plist` + `ECEnabler.kext.diag`，sha 逐一校验）；从仓库 `f69fa34` 覆盖 5 个 RELEASE 二进制 + `config.plist` + ECEnabler 普通版，同步后 9/9 文件与仓库逐字节一致，ESP 上的 `config.plist` 经 ocvalidate 校验 1 issue（`SystemUUID=REPLACE_ME` 占位符）。审计时未确认的 ESP 日志堆积实测为 **29 个 `opencore-*.txt`（7.2 MB）+ SysReport（1.0 MB，2026-11-27 硬件快照）**，已清理，ESP 69→61 MiB；SysReport 留档在仓库外 `~/code/Ai/matebook-x-pro-2023-opencore-efi-esp-archive/SysReport-20261127/`。`BackupSbb.bin`（11 MB BIOS 备份）保留。注：内置盘 ESP 的 SMBIOS 也是 `REPLACE_ME`，与仓库一致，覆盖无风险
+- 待实机重启验证。重启后检查：`kern.bootargs` 仍 8 项、`kmutil showloaded | grep -i ecenabler` 为 `com.1Revenger1.ECEnabler`（无 `.diag`）、`ioreg -l | grep -c ECEDIAG` = 0、ESP 上不再出现 `opencore-*.txt`
 
 ## v2.11.1 (2026-12-01)
 - hygiene: efi-sequoia 全量配置审计后的三项清理（无功能变更，**未实机重启验证**）
