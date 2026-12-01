@@ -1,6 +1,6 @@
 # Huawei MateBook X Pro 2023 — OpenCore EFI
 
-**当前版本：v2.11.1**（2026-12-01）— **efi-sequoia 配置审计后清理**：`ROM` 字段改 `<data>`（修 OC schema）、ECEnabler 换回上游 1.0.6 正式版（去除诊断属性）、文档脱敏。无功能变更，未实机验证。v2.11.0：efi-tahoe 全量同步 Sequoia 修复（7 项，未实机验证）：WhateverXe 0.8.6、Goodix SSDT+D0 修复、SMCLightSensor 禁用、MinKernel 20.0.0、USBMap、HuaweiECBattery 整组、Intel BT 2.5.3。回滚点 tag `tahoe-pre-sync-20261201`。v2.10.1：裁剪冗余 `BTLEAdvFixup`，`-btleadv` panic 根因定位为 IntelBTPatcher 与 BTLEAdvFixup 路由同一组 IOUSBHostFamily 函数。详见 [CHANGELOG.md](CHANGELOG.md)。
+**当前版本：v2.12.0**（2026-12-01）— **OpenCore DEBUG → RELEASE**（两套 EFI 同步）：来源精确定位为 `dortania/build-repo` commit `ebea8248`（v1.0.9 master nightly，2026-11-08），换同 commit RELEASE 包 5 个二进制；`Misc.Debug.Target` 67→1，停止向 ESP 写日志。首次跑 `ocvalidate` 修 2 处 schema 问题。**未实机重启验证**，回滚方法见 [CHANGELOG.md](CHANGELOG.md)。v2.11.1：efi-sequoia 审计清理（`ROM` 改 `<data>`、ECEnabler 换上游 1.0.6、文档脱敏）。v2.11.0：efi-tahoe 全量同步 Sequoia 修复（7 项，未实机验证），回滚点 tag `tahoe-pre-sync-20261201`。
 
 ## 适用机型
 - Huawei MateBook X Pro 2023（i7-1360P / Iris Xe）
@@ -31,7 +31,7 @@
 | 睡眠 | ⚠️ 未充分验证 |
 
 ## 依赖
-- OpenCore 1.0.x
+- OpenCore 1.0.9（`dortania/build-repo` commit `ebea8248` 的 RELEASE 构建，2026-11-08 nightly；非 acidanthera 官方 release 包）
 - Lilu
 - VirtualSMC
 - ECEnabler 1.0.6（上游正式版；HuaweiECBattery 经 ACPICA 读 EC 依赖它解除 256 字节偏移限制）

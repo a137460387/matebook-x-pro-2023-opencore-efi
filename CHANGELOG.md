@@ -1,11 +1,28 @@
 # Changelog
 
+## v2.12.0 (2026-12-01)
+- **OpenCore DEBUG → RELEASE（两套 EFI 同步）**。**未实机重启验证**——RELEASE 与 DEBUG 功能等价，但 OC 阶段屏幕日志消失属正常现象（`-v` 下 OC 静默几秒后直接进 verbose 内核输出，不是卡死）
+- 本地 OpenCore 精确来源已定位：`dortania/build-repo` commit `ebea8248`，**v1.0.9 master nightly，2026-11-08 构建**。定位方法：PE CodeView PDB 路径 `…/Dortania/_work/build-repo/…` 确认来源；官方 acidanthera 1.0.0–1.0.8 逐版本 sha256 均不匹配；遍历 build-repo `builds` 分支 `config.json`（2,847 个 OpenCore 构建）中 2025-03→2026-11 的 71 个候选，`OpenCorePkg-ebea824` 的 DEBUG 包 5/5 文件 sha256 与本地完全一致
+- 替换 5 个文件（同 commit 配对 RELEASE 包 `OpenCore-1.0.9-RELEASE.zip`，sha256 `647cb6ba6aed…`）：`BOOT/BOOTx64.efi` 53,248→24,576 B、`OC/OpenCore.efi` 872,448→630,784 B、`OpenRuntime.efi` 36,864→24,576 B、`OpenCanopy.efi` 151,552→114,688 B、`ResetNvramEntry.efi` 57,344→45,056 B。两套 EFI 各 5 个，共 10 个文件，替换后与 RELEASE 源逐字节一致。`HfsPlus.efi`（Apple 原版）、`apfs_aligned.efi`（第三方，不依赖 OC 构建类型）不动
+- `Misc.Debug`：`Target` 67→**1**（关 FileLog + 屏幕日志，只留内存日志，**彻底停止向 ESP 写 `opencore-*.txt`**）、`SysReport` true→**false**（sequoia；tahoe 原已 false）、`DisplayLevel` 0x80000002→**0x80000000**。`AppleDebug`/`ApplePanic`/`DisableWatchDog` 不动（XNU 侧开关，与 OC 构建类型无关）
+- **首次运行 `ocvalidate`**（官方 1.0.8，1.0.9 尚未发布；schema 兼容），修复 2 个此前未发现的问题：`Kernel->Add[32]` ForbiddenItlwm 条目多了 `BundleIdentifier` 字段（`Kernel.Add` schema 无此字段，是 `Kernel.Force` 的），删除；`Kernel->Add[33]` BTLEAdvFixup 的 Comment 含 em-dash `—`（ocvalidate 要求 ASCII），改 `-`。结果：efi-sequoia 3→1 issue（剩余 `SystemUUID is borked` 是 `REPLACE_ME` 发布占位符，设计使然）；efi-tahoe 0 issue
+- **修正 v2.11.1 的表述**：ROM `<string>`→`<data>` 改动经 ocvalidate 实测**不改变**校验结果（1.0.8 schema 对 `<string>` 也接受），之前写的「ocvalidate 唯一会报错项」不准确。改动本身仍正确（OC `ParseGenericROM` 读 data 类型，填真实 ROM 时 `<string>` 形式会出错），保留
+- **回滚**：从本 commit 之前（`bb5be96`）取 5 个 DEBUG 二进制（sha256 前 16 位见下表）覆盖 ESP `EFI/BOOT/` 和 `EFI/OC/`，并把 `Misc.Debug.Target` 改回 67、`SysReport` 改回 true（sequoia）。重启失败时从 U350 恢复盘引导执行此操作
+  | 文件 | DEBUG sha256 (前 16) |
+  |---|---|
+  | `BOOTx64.efi` | `c4c8e264ad0f59ea` |
+  | `OpenCore.efi` | `5af6acdaabdf02f8` |
+  | `OpenRuntime.efi` | `12b9c3048bf4cd21` |
+  | `OpenCanopy.efi` | `2f1e051b8339803e` |
+  | `ResetNvramEntry.efi` | `5217eff381595ecd` |
+- ESP 操作建议（本 commit 不涉及 ESP，需手动同步）：先把 ESP 上现有 `EFI/BOOT/BOOTx64.efi` 和 `EFI/OC/{OpenCore.efi,Drivers/*.efi}` 备份到 `EFI/OC/backup-debug-20261201/`，再覆盖；同时清掉 ESP 根目录累积的 `opencore-*.txt` 和 SysReport 目录
+
 ## v2.11.1 (2026-12-01)
 - hygiene: efi-sequoia 全量配置审计后的三项清理（无功能变更，**未实机重启验证**）
-  1. `config.plist` `PlatformInfo.Generic.ROM` 由 `<string>REPLACE_ME</string>` 改为 `<data></data>`（与 efi-tahoe 一致）。原写法不符合 OC schema（`ROM` 须为 data），是 `ocvalidate` 唯一会报错项；`plutil` 宽松所以之前未暴露
+  1. `config.plist` `PlatformInfo.Generic.ROM` 由 `<string>REPLACE_ME</string>` 改为 `<data></data>`（与 efi-tahoe 一致）。原写法不符合 OC schema（`ROM` 须为 data；`plutil` 宽松所以之前未暴露）。**v2.12.0 修正**：ocvalidate 实测对此不报错，此项是静态分析结论而非 ocvalidate 结果
   2. `docs/upstream-issue-btleadvfixup-panic.md:62` 主机名/设备名改占位符（该行是脱敏提醒，但自身把真实主机名写进了公开仓库）
   3. ECEnabler：自制裁剪诊断版（`com.1Revenger1.ECEnabler.diag` / `ECEnablerDiag`，67 KB，25 个 `ECEDIAG_*` ioreg 属性 + 额外 patch `AppleACPIPlatform`）换回上游 1.0.6 正式 release（29 KB，`ECEnabler`）。依据：两者核心 patch 符号 `AppleACPIEC::ecSpaceHandler`×2 与 `OSBundleLibraries` 完全一致；诊断模块是早期调电池驱动时硬编码 `HWEC.B0CT…EPWS` 的探测代码，HuaweiECBattery 现自行经 `AcpiEvaluateObject` 读 `ECCD`/`ECBM`，纯冗余。二进制 sha256 `af2a3a6790a3…`；上游 zip sha256 `e21149519856…`。`_CodeSignature/CodeResources`（本地构建的空壳）一并删除
-- 审计中确认但**未处理**的事实：OpenCore 5 个二进制全部是 `dortania/build-repo` macOS runner 的 **DEBUG** 构建（PDB 路径 `…/DEBUG_XCODE5/…`），`Misc.Debug` 为 DEBUG 全开配置（`Target=0x43` 含 FileLog，`SysReport=true`），每次启动向 ESP 写日志。切换 RELEASE 需先定位精确 commit（本地 `OpenCore.efi` 不匹配 acidanthera 官方 1.0.0–1.0.8 任何 release；属 1.0.8 master 2026-09 区间 nightly），另行处理
+- 审计中确认但**未处理**的事实：OpenCore 5 个二进制全部是 `dortania/build-repo` macOS runner 的 **DEBUG** 构建（PDB 路径 `…/DEBUG_XCODE5/…`），`Misc.Debug` 为 DEBUG 全开配置（`Target=0x43` 含 FileLog，`SysReport=true`），每次启动向 ESP 写日志。**已在 v2.12.0 处理**（当时判断「属 1.0.8 master 2026-09 区间」不准确，实际为 1.0.9 / 2026-11-08）
 - 审计报告其余结论：无 panic / 功能失效级缺陷；`ig-platform-id` 与 ECDT Delete 在当前 config 中本就不存在（WhateverXe 走 `WhateverXeDeviceSelection`）；电池下溢修复经反汇编 `0x4a8c–0x4aaa` 证实；HT 内核补丁与 CpuTopologyRebuild 上游 `patches_ht.plist` 逐字节一致
 
 ## v2.11.0 (2026-12-01)

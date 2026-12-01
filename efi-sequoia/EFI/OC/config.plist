@@ -2988,8 +2988,6 @@
 			<dict>
 				<key>Arch</key>
 				<string>Any</string>
-				<key>BundleIdentifier</key>
-				<string>org.forbiddenitlwm.ForbiddenItlwm</string>
 				<key>BundlePath</key>
 				<string>ForbiddenItlwm.kext</string>
 				<key>Comment</key>
@@ -3011,7 +3009,7 @@
 				<key>BundlePath</key>
 				<string>BTLEAdvFixup.kext</string>
 				<key>Comment</key>
-				<string>BTLEAdvFixup: disabled (v2.10.1) — zero routes under -btleadvoff; re-enable only together with -btleadv AND IntelBTPatcher disabled</string>
+				<string>BTLEAdvFixup: disabled (v2.10.1) - zero routes under -btleadvoff; re-enable only together with -btleadv AND IntelBTPatcher disabled</string>
 				<key>Enabled</key>
 				<false/>
 				<key>ExecutablePath</key>
@@ -3283,13 +3281,13 @@
 			<key>DisplayDelay</key>
 			<integer>0</integer>
 			<key>DisplayLevel</key>
-			<integer>2147483650</integer>
+			<integer>2147483648</integer>
 			<key>LogModules</key>
 			<string>*</string>
 			<key>SysReport</key>
-			<true/>
+			<false/>
 			<key>Target</key>
-			<integer>67</integer>
+			<integer>1</integer>
 		</dict>
 		<key>Entries</key>
 		<array/>
