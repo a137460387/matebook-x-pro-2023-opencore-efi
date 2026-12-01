@@ -47,10 +47,10 @@ Kernel Extensions in backtrace:
 ## Analysis
 - 【已证实】panic 来自 Lilu 的 `routeMultiple`，报 "previous plugin had short jump type on a multiroute function"——即**另一个先加载的 Lilu 插件**已对同一函数用 short-jump 方式做了路由，导致 BTLEAdvFixup 的 multiroute 被拒。
 - 【已证实】排除"BTLEAdvFixup 与 15.8.3 版本不兼容"假设：两版二进制 strings 均无硬编码系统版本串（无 `15.8`/`24H` 等），不走版本匹配路径。
-- 【待验证】具体是哪个 "previous plugin" 尚未锁定。本机共加载 17 个 Lilu 插件；蓝牙相关且加载顺序先于 BTLEAdvFixup(序25) 的有：
-  - `BlueToolFixup`(序3)
-  - `IntelBTPatcher`(序7) — patch `IOBluetoothHostController::FindQueuedRequest`，二进制含 `@ routed` 字样
-  - 二者为头号嫌疑，但**无直接证据**证明就是它触发，留待上游用符号判断。
+- 【已证实 2026-12-01 二进制+源码分析】"previous plugin" = **IntelBTPatcher** 2.5.3。`CIntelBTPatcher::processKext` 用 `routeMultiple`（Auto 类型）路由 `IOUSBHostDevice::deviceRequest`、`IOUSBHostPipe::io`、`IOUSBHostPipe::initWithDescriptorsAndOwners`（ConfigurationDescriptor 版与 SuperSpeedEndpointCompanionDescriptor 版）；BTLEAdvFixup 的 onKextLoad 回调（`$_0::__invoke`@0x760）在 `-btleadv` 下 route **完全相同的 4 个函数**。Lilu `routeFunctionInternal` 的 Auto 类型在钩子距目标 ≤2GB 时选 SmallJump，故前者落为 `JumpType::Short`，后者触发 `kern_patcher.cpp:425` PANIC。同机 BlueToolFixup 只 route `_cs_validate_page`（Long），不在此冲突面内。
+  - 本机止损：v2.10.1 已将 BTLEAdvFixup 设为 `Enabled=false`（`-btleadvoff` 下它本就零路由，见 CHANGELOG）。
+  - 【待验证】未做 `-ibtcompatoff -btleadv` 实机对照启动来直接确认 panic 消失。
+  - 注意：本机 `/Library/Logs/DiagnosticReports/Retired/*.panic` 为 stackshot JSON 格式，`panicString` 为压缩数据，上文的 panic 原文/回溯来自 panic 发生时的屏幕/控制台记录，无法从该文件二次复核。
 
 ## Question to maintainer
 在同时加载 IntelBTPatcher（或其它蓝牙 Lilu 插件）的环境里，BTLEAdvFixup 的 bluetoothd multiroute 是否与之冲突？是否有推荐的加载顺序或 route 方式规避？

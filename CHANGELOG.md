@@ -1,5 +1,14 @@
 # Changelog
 
+## v2.10.1 (2026-12-01)
+- chore: 裁剪冗余蓝牙 kext —— efi-sequoia 的 `BTLEAdvFixup.kext` 改为 `Enabled=false`（保留条目便于回滚），boot-args 去掉 `-btleadvoff`（9→8 项，该参数仅被 BTLEAdvFixup 解析）
+- 依据（反汇编 BTLEAdvFixup 0.9.3 + Lilu 源码核对）：`-btleadvoff` 下 `onPatcherLoad` 回调第一条有效指令即 `PE_parse_boot_argn("-btleadv")` 失败 → 直接 ret，**零路由**；运行时佐证：ioreg 全树无任何 `BTLEAdv*` 属性、`BTLEAdvFixup` IOService 节点未注册。即该 kext 此前只是"已加载但零功能"
+- **附带定位 `-btleadv` panic 根因**：`IntelBTPatcher::processKext` 对 `IOUSBHostDevice::deviceRequest` / `IOUSBHostPipe::io` / `IOUSBHostPipe::initWithDescriptorsAndOwners`×2 做 `routeMultiple`（Auto 类型，近距离自动选 Short 跳转）；BTLEAdvFixup 在 `-btleadv` 下 route **完全相同的 4 个函数** → 命中 Lilu `kern_patcher.cpp:425` 的 "previous plugin had short jump type on a multiroute function" PANIC。**结论：IntelBTPatcher 与 BTLEAdvFixup(-btleadv) 互斥，不可共存**（基于二进制+源码分析，未做 `-ibtcompatoff -btleadv` 实机验证）
+- 保留 BlueToolFixup（patch 用户态 bluetoothd 的 vendor/badchipset 检查，`Vendor ID: 0x004C` 识别靠它；board-id 白名单分支对本机 `Mac-5F9802EFE386AA28` 是 no-op 但无害）、IntelBTPatcher（HCI 命令注入，v2.6.0 记录的 BLE 鼠标配对改善依赖它）、IntelBluetoothFirmware（AX211 固件 `ibt-0040-0041.sfi`）
+- efi-tahoe 无需变更（本就不含 BTLEAdvFixup）
+- ESP 回滚备份：`config.plist.bak-pre-btleadv-cut-20261201-082509`（ESP `/EFI/OC/` 内）
+- 蓝牙最小集合：IntelBluetoothFirmware + BlueToolFixup + IntelBTPatcher（4→3）
+
 ## v2.10.0 (2026-12-01)
 - feat: WiFi 驱动升级 ForbiddenItlwm 0.6.0 → 0.7.0-beta.1（efi-sequoia），消除旧版 AWDL 调度器长期高占空空转
 - 证据：升级前 `dmesg` 持续刷 `LQM-WiFi:AWDL Active Time 4558ms(75%)` + 每秒 `Did not get AW start event` 告警；升级后该两类日志消失，`ifconfig awdl0` 为 `inactive`、日志转为 `AWDL is Off`（空闲时真正休眠）

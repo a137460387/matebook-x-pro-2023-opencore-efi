@@ -1,6 +1,6 @@
 # Huawei MateBook X Pro 2023 — OpenCore EFI
 
-**当前版本：v2.10.0**（2026-12-01）— WiFi 驱动升级 ForbiddenItlwm 0.7.0-beta.1 + boot-args 精简 27→9 项（删除整套 `-itlawdl*` 默认化参数）。已知问题：`-btleadv` 在本机触发 Lilu multiroute panic（BTLEAdvFixup 0.9.9/0.9.3 两版同现，panic 栈为证），保持 `-btleadvoff`，AirDrop 实测仍可用。详见 [CHANGELOG.md](CHANGELOG.md)。
+**当前版本：v2.10.1**（2026-12-01）— 裁剪冗余 `BTLEAdvFixup`（`-btleadvoff` 下零路由，已证实），boot-args 去掉 `-btleadvoff`；蓝牙最小集合 3 个 kext。`-btleadv` panic 根因已定位：IntelBTPatcher 与 BTLEAdvFixup 路由同一组 IOUSBHostFamily 函数（Short 跳转冲突），二者互斥。详见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 适用机型
 - Huawei MateBook X Pro 2023（i7-1360P / Iris Xe）
@@ -24,7 +24,7 @@
 | 显卡加速 | ✅ WhateverGreen / WhateverXe |
 | 声卡 | ✅ AppleALC 自定义 layout 99（CX11970，扬声器+耳机自动切换） |
 | WiFi | ✅ AirportItlwm（Intel AX211，启动自动重连 workaround） |
-| 蓝牙 | ✅ IntelBluetoothFirmware + BlueToolFixup + IntelBTPatcher（Apple 设备 + 华为 BLE 鼠标均正常） |
+| 蓝牙 | ✅ IntelBluetoothFirmware + BlueToolFixup + IntelBTPatcher（Apple 设备 + 华为 BLE 鼠标均正常；BTLEAdvFixup 已裁剪） |
 | 触控板 | ✅ VoodooI2C 自定义修复（D0上电+polling模式，手势完整） |
 | 触屏 | ✅ VoodooI2CTouchscreenHIDEventDriver（绝对坐标，SSDT-TPL1） |
 | 启动速度 | ✅ ~30s（reset 2s 超时优化） |
