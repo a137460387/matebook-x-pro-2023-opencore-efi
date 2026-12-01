@@ -7,6 +7,7 @@
 - 保留 BlueToolFixup（patch 用户态 bluetoothd 的 vendor/badchipset 检查，`Vendor ID: 0x004C` 识别靠它；board-id 白名单分支对本机 `Mac-5F9802EFE386AA28` 是 no-op 但无害）、IntelBTPatcher（HCI 命令注入，v2.6.0 记录的 BLE 鼠标配对改善依赖它）、IntelBluetoothFirmware（AX211 固件 `ibt-0040-0041.sfi`）
 - efi-tahoe 无需变更（本就不含 BTLEAdvFixup）
 - ESP 回滚备份：`config.plist.bak-pre-btleadv-cut-20261201-082509`（ESP `/EFI/OC/` 内）
+- U350 恢复盘（`/Volumes/1401/EFI/OC/config.plist`）同步：PlistBuddy 原地只改 3 键（`Enabled`、`Comment`、`boot-args`），SMBIOS 四字段指纹改前后一致（sha256 `01c577d6…`），与仓库 config 差异仅剩 SMBIOS 4 字段；回滚备份 `config.plist.bak-pre-btleadv-cut-20261201-084753`
 - 蓝牙最小集合：IntelBluetoothFirmware + BlueToolFixup + IntelBTPatcher（4→3）
 - **重启验证通过**（MateBook X Pro 2023 / macOS 15.8.3，重启后 up 4 min 取证）：`kmutil showloaded | grep -c BTLEAdv` = 0；`kern.bootargs` 为 8 项、无 `-btleadvoff`；BlueToolFixup / IntelBTPatcher / IntelBluetoothFirmware 仍加载；`system_profiler` 控制器 State:On、Vendor ID 0x004C、HUAWEI Mouse + iPhone + AirPods×2 均在配对列表；本次启动无新 panic（最新 panic 文件仍为 `Kernel-2026-12-01-050213.panic`）；AirDrop 实测可用（用户手动实测）
 

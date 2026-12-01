@@ -1,6 +1,6 @@
 # Huawei MateBook X Pro 2023 — OpenCore EFI
 
-**当前版本：v2.10.1**（2026-12-01）— 裁剪冗余 `BTLEAdvFixup`（`-btleadvoff` 下零路由，已证实），boot-args 去掉 `-btleadvoff`；蓝牙最小集合 3 个 kext。`-btleadv` panic 根因已定位：IntelBTPatcher 与 BTLEAdvFixup 路由同一组 IOUSBHostFamily 函数（Short 跳转冲突），二者互斥。详见 [CHANGELOG.md](CHANGELOG.md)。
+**当前版本：v2.10.1**（2026-12-01）— 裁剪冗余 `BTLEAdvFixup`（`-btleadvoff` 下零路由，已证实），boot-args 去掉 `-btleadvoff`（9→8 项）；蓝牙最小集合 3 个 kext。`-btleadv` panic 根因已定位：IntelBTPatcher 与 BTLEAdvFixup 路由同一组 IOUSBHostFamily 函数（Short 跳转冲突），二者互斥。详见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 适用机型
 - Huawei MateBook X Pro 2023（i7-1360P / Iris Xe）
