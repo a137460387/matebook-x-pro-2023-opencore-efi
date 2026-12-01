@@ -1,6 +1,6 @@
 # Huawei MateBook X Pro 2023 — OpenCore EFI
 
-**当前版本：v2.12.0**（2026-12-01）— **OpenCore DEBUG → RELEASE**（两套 EFI 同步）：来源精确定位为 `dortania/build-repo` commit `ebea8248`（v1.0.9 master nightly，2026-11-08），换同 commit RELEASE 包 5 个二进制；`Misc.Debug.Target` 67→1，停止向 ESP 写日志。首次跑 `ocvalidate` 修 2 处 schema 问题。**未实机重启验证**，回滚方法见 [CHANGELOG.md](CHANGELOG.md)。v2.11.1：efi-sequoia 审计清理（`ROM` 改 `<data>`、ECEnabler 换上游 1.0.6、文档脱敏）。v2.11.0：efi-tahoe 全量同步 Sequoia 修复（7 项，未实机验证），回滚点 tag `tahoe-pre-sync-20261201`。
+**当前版本：v2.12.0**（2026-12-01）— **OpenCore DEBUG → RELEASE**（两套 EFI 同步）：来源精确定位为 `dortania/build-repo` commit `ebea8248`（v1.0.9 master nightly，2026-11-08），换同 commit RELEASE 包 5 个二进制；`Misc.Debug.Target` 67→1，停止向 ESP 写日志。首次跑 `ocvalidate` 修 2 处 schema 问题。**efi-sequoia 已实机重启验证通过**（功能正常、ESP 不再产生日志），回滚方法见 [CHANGELOG.md](CHANGELOG.md)。v2.11.1：efi-sequoia 审计清理（`ROM` 改 `<data>`、ECEnabler 换上游 1.0.6、文档脱敏）。v2.11.0：efi-tahoe 全量同步 Sequoia 修复（7 项，未实机验证），回滚点 tag `tahoe-pre-sync-20261201`。
 
 ## 适用机型
 - Huawei MateBook X Pro 2023（i7-1360P / Iris Xe）

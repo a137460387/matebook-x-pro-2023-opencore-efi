@@ -1,7 +1,7 @@
 # Changelog
 
 ## v2.12.0 (2026-12-01)
-- **OpenCore DEBUG → RELEASE（两套 EFI 同步）**。**未实机重启验证**——RELEASE 与 DEBUG 功能等价，但 OC 阶段屏幕日志消失属正常现象（`-v` 下 OC 静默几秒后直接进 verbose 内核输出，不是卡死）
+- **OpenCore DEBUG → RELEASE（两套 EFI 同步）**。**已实机重启验证通过**（见本节末「重启验证」）——RELEASE 与 DEBUG 功能等价，但 OC 阶段屏幕日志消失属正常现象（`-v` 下 OC 静默几秒后直接进 verbose 内核输出，不是卡死）
 - 本地 OpenCore 精确来源已定位：`dortania/build-repo` commit `ebea8248`，**v1.0.9 master nightly，2026-11-08 构建**。定位方法：PE CodeView PDB 路径 `…/Dortania/_work/build-repo/…` 确认来源；官方 acidanthera 1.0.0–1.0.8 逐版本 sha256 均不匹配；遍历 build-repo `builds` 分支 `config.json`（2,847 个 OpenCore 构建）中 2025-03→2026-11 的 71 个候选，`OpenCorePkg-ebea824` 的 DEBUG 包 5/5 文件 sha256 与本地完全一致
 - 替换 5 个文件（同 commit 配对 RELEASE 包 `OpenCore-1.0.9-RELEASE.zip`，sha256 `647cb6ba6aed…`）：`BOOT/BOOTx64.efi` 53,248→24,576 B、`OC/OpenCore.efi` 872,448→630,784 B、`OpenRuntime.efi` 36,864→24,576 B、`OpenCanopy.efi` 151,552→114,688 B、`ResetNvramEntry.efi` 57,344→45,056 B。两套 EFI 各 5 个，共 10 个文件，替换后与 RELEASE 源逐字节一致。`HfsPlus.efi`（Apple 原版）、`apfs_aligned.efi`（第三方，不依赖 OC 构建类型）不动
 - `Misc.Debug`：`Target` 67→**1**（关 FileLog + 屏幕日志，只留内存日志，**彻底停止向 ESP 写 `opencore-*.txt`**）、`SysReport` true→**false**（sequoia；tahoe 原已 false）、`DisplayLevel` 0x80000002→**0x80000000**。`AppleDebug`/`ApplePanic`/`DisableWatchDog` 不动（XNU 侧开关，与 OC 构建类型无关）
@@ -15,12 +15,12 @@
   | `OpenRuntime.efi` | `12b9c3048bf4cd21` |
   | `OpenCanopy.efi` | `2f1e051b8339803e` |
   | `ResetNvramEntry.efi` | `5217eff381595ecd` |
-- **内置盘 ESP 已同步（2026-12-01，尚未重启验证）**：DEBUG 状态备份在 ESP `EFI/OC/backup-debug-20261201/`（5 个 OC 二进制 + `HfsPlus.efi` + `config.plist` + `ECEnabler.kext.diag`，sha 逐一校验）；从仓库 `f69fa34` 覆盖 5 个 RELEASE 二进制 + `config.plist` + ECEnabler 普通版，同步后 9/9 文件与仓库逐字节一致，ESP 上的 `config.plist` 经 ocvalidate 校验 1 issue（`SystemUUID=REPLACE_ME` 占位符）。审计时未确认的 ESP 日志堆积实测为 **29 个 `opencore-*.txt`（7.2 MB）+ SysReport（1.0 MB，2026-11-27 硬件快照）**，已清理，ESP 69→61 MiB；SysReport 留档在仓库外 `~/code/Ai/matebook-x-pro-2023-opencore-efi-esp-archive/SysReport-20261127/`。`BackupSbb.bin`（11 MB BIOS 备份）保留。注：内置盘 ESP 的 SMBIOS 也是 `REPLACE_ME`，与仓库一致，覆盖无风险
-- 待实机重启验证。重启后检查：`kern.bootargs` 仍 8 项、`kmutil showloaded | grep -i ecenabler` 为 `com.1Revenger1.ECEnabler`（无 `.diag`）、`ioreg -l | grep -c ECEDIAG` = 0、ESP 上不再出现 `opencore-*.txt`
+- **内置盘 ESP 已同步（2026-12-01）**：DEBUG 状态备份在 ESP `EFI/OC/backup-debug-20261201/`（5 个 OC 二进制 + `HfsPlus.efi` + `config.plist` + `ECEnabler.kext.diag`，sha 逐一校验）；从仓库 `f69fa34` 覆盖 5 个 RELEASE 二进制 + `config.plist` + ECEnabler 普通版，同步后 9/9 文件与仓库逐字节一致，ESP 上的 `config.plist` 经 ocvalidate 校验 1 issue（`SystemUUID=REPLACE_ME` 占位符）。审计时未确认的 ESP 日志堆积实测为 **29 个 `opencore-*.txt`（7.2 MB）+ SysReport（1.0 MB，2026-11-27 硬件快照）**，已清理，ESP 69→61 MiB；SysReport 留档在仓库外 `~/code/Ai/matebook-x-pro-2023-opencore-efi-esp-archive/SysReport-20261127/`。`BackupSbb.bin`（11 MB BIOS 备份）保留。注：内置盘 ESP 的 SMBIOS 也是 `REPLACE_ME`，与仓库一致，覆盖无风险
+- **重启验证通过**（2026-12-01，内置盘 RELEASE 引导，重启后 up 7 min 取证）：`kern.bootargs` 8 项、无 `-btleadvoff`；`kmutil showloaded` 中 ECEnabler 为 `com.1Revenger1.ECEnabler (1.0.6)`，`.diag` 版 0；`ioreg` 中 `ECEDIAG_*` = 0（`HECB_OEMFIX_*` 6 个仍在，属 HuaweiECBattery，不在本次范围）；电池 3832/3832 mAh、DESAY / HB5781P1EEW-31T；`VoodooI2CHIDDevice` 2 个（触控板 + 触屏各 1）；WiFi Connected（itlwm 2.4.1_forbidden，802.11ac）；蓝牙 On、Vendor ID 0x004C、固件 v12490；`/Library/Logs/DiagnosticReports/` 无 panic。**FileLog 已停**：重启后挂载 ESP，`opencore-*.txt` 仍为 0、无 SysReport，ESP 61 MiB 不变；ESP 上 `OpenCore.efi`/`BOOTx64.efi` sha 与仓库一致（仍为 RELEASE）。U350 恢复盘的 RELEASE 引导**未单独验证**（与内置盘同一套二进制，config 仅 SMBIOS 不同）
 - **U350 恢复盘已同步（2026-12-01）**：整盘 EFI 备份到 `EFI.old-v2110-debug-20261201/`（169/169 文件，8 个关键文件 sha 一致；原有 `EFI.old-cputemp-20261126-050727/` 保留）。5 个 RELEASE 二进制 + ECEnabler 普通版与仓库逐字节一致。**`config.plist` 未整文件覆盖**（U350 的 SMBIOS 四字段是真实值），改为 plistlib 原地改 5 键：删 `Kernel.Add[32].BundleIdentifier`、`Add[33].Comment` em-dash→`-`、`Misc.Debug.Target` 67→1、`SysReport` true→false、`DisplayLevel` 0x80000002→0x80000000。校验：新 config vs 旧备份恰好 5 处变化、vs 仓库 HEAD 只差 SMBIOS 4 字段、SMBIOS 四字段 sha256 指纹操作前后 4/4 一致（指纹存仓库外）、ocvalidate **No issues found**。清理 6 个 `opencore-*.txt`（1.5 MB）+ SysReport（1.2 MB，已留档仓库外）
 
 ## v2.11.1 (2026-12-01)
-- hygiene: efi-sequoia 全量配置审计后的三项清理（无功能变更，**未实机重启验证**）
+- hygiene: efi-sequoia 全量配置审计后的三项清理（无功能变更，已随 v2.12.0 实机重启验证通过）
   1. `config.plist` `PlatformInfo.Generic.ROM` 由 `<string>REPLACE_ME</string>` 改为 `<data></data>`（与 efi-tahoe 一致）。原写法不符合 OC schema（`ROM` 须为 data；`plutil` 宽松所以之前未暴露）。**v2.12.0 修正**：ocvalidate 实测对此不报错，此项是静态分析结论而非 ocvalidate 结果
   2. `docs/upstream-issue-btleadvfixup-panic.md:62` 主机名/设备名改占位符（该行是脱敏提醒，但自身把真实主机名写进了公开仓库）
   3. ECEnabler：自制裁剪诊断版（`com.1Revenger1.ECEnabler.diag` / `ECEnablerDiag`，67 KB，25 个 `ECEDIAG_*` ioreg 属性 + 额外 patch `AppleACPIPlatform`）换回上游 1.0.6 正式 release（29 KB，`ECEnabler`）。依据：两者核心 patch 符号 `AppleACPIEC::ecSpaceHandler`×2 与 `OSBundleLibraries` 完全一致；诊断模块是早期调电池驱动时硬编码 `HWEC.B0CT…EPWS` 的探测代码，HuaweiECBattery 现自行经 `AcpiEvaluateObject` 读 `ECCD`/`ECBM`，纯冗余。二进制 sha256 `af2a3a6790a3…`；上游 zip sha256 `e21149519856…`。`_CodeSignature/CodeResources`（本地构建的空壳）一并删除
