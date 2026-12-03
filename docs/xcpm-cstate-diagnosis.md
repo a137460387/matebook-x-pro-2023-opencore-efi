@@ -150,6 +150,43 @@ sysctl machdep.xcpm.deep_idle_count machdep.cpu.model
 
 ---
 
+## 7. 设备侧阻塞诊断（2026-12-03）
+
+> 数据来源：ioreg/powermetrics 由文档作者只读采集；**「拔 USB LAN 后重测」一步由用户在物理机执行并回传**（作者无法插拔设备/重启该机）。
+
+### 已坐实的阻塞源
+
+| 设备 | 状态 | 判断 |
+|---|---|---|
+| NVMe（BIWIN X570 PRO） | `CurrentPowerState=2/MaxPowerState=2`，无 APST 空闲档 | 硬地板：PCIe 链路进不了 L1.2，封装深睡被顶住 |
+| USB XHCI #2（挂 Realtek LAN + Camera） | `kPowerStateOn 100%`，从未 suspend | 第二阻塞源 |
+| USB XHCI #1 | `kPowerStateSuspended 99%` | 正常（对照组）|
+| IGPU | Utilization 0% | 非阻塞源 |
+
+### 拔 USB LAN 验证（用户实测回传）
+
+拔掉 Realtek USB LAN 后重测：Package C-state 仍全 0%。
+结论：USB LAN 不是主因，NVMe 是硬地板。
+
+### 最终结论
+
+C-state 全 0% 的根因是两层叠加：
+
+1. XCPM 表禁用 C7~C10（CPUID 伪装 0xA5 → tbl_0x1000），见第 2~4 节（内核静态反汇编坐实）。
+2. NVMe 无 APST 空闲档 → PCIe 链路无法进 L1.2 → 封装深睡硬地板（ioreg 实测 + 用户拔 LAN 实验佐证）。
+
+两者均无安全软件修复路径：
+
+- 改 `Cpuid1Data` 到 0x8E 已验证失败（功耗恶化，见第 6 节）。
+- NVMe APST 需换有 macOS 原生支持的盘（硬件更换）。
+- 直接 patch 内核 C-state 表风险高，且 NVMe 仍顶住，收益被硬地板封顶。
+
+**接受现状**：续航 ~3h（电池健康 78% + 封装空闲 7W + 整机空闲 15.5W）。
+
+> 待验证边界：「LTR 阻塞」为从 D-state/suspend 占比反推的推断，非直接读取 PCIe LTR capability 寄存器（macOS 用户态工具不暴露该寄存器原值）。
+
+---
+
 ## 附：上游对口
 
 - `b00t0x/WhateverXe#227`：RPL-U 同现象「~7W package power at nominal idle, 0% package C-state residency, cores only briefly in C6」，归因 XCPM idle table 禁用深档；被判 out-of-scope，建议做成 CpuTopologyRebuild opt-in（未实现）。
