@@ -338,3 +338,68 @@ machdep.xcpm.io_cst_control_enabled: 1
 ### 10.6 旁证：Samsung 980 PRO 同样支持 APST
 
 外接 980 PRO 2TB（FW 5B2QGXA7）经 RTL9210 USB 桥接取证：APSTA byte265=`0x01`，PS3=40mW、PS4=5mW（均 NOPS=1）。详见 [nvme-980pro-apst-evidence.md](nvme-980pro-apst-evidence.md)。该盘可作为「换盘对照实验」素材，但**当前证据表明无需换盘**。
+
+---
+
+## 11. NVMeFix DEBUG 实证：APST 可启用、ASPM 本已开启，封装深睡仍不解锁（2026-12-03 第四轮）
+
+> 数据来源：NVMeFix 1.1.4 DEBUG（`dortania/build-repo` 标签 `NVMeFix-4862220`，sha256 `29616506…d945`）+ `-nvmefdbg`，LaunchDaemon 启动早期落盘 `dmesg`。用户手动重启，本文作者不执行重启。
+
+### 11.1 取证过程中的通道结论（供后续复用）
+
+- `log show` 抓不到任何 Lilu 插件日志（连正常工作的 VirtualSMC/AppleALC 也没有），**不能用作 Lilu 插件判据**。
+- `dmesg` 有效，但 `kern.msgbuf` 固定 **131072**；boot-arg `msgbuf=1048576` 写进 `kern.bootargs` 也**不被采纳**（实测 `sysctl kern.msgbuf` 不变）。
+- `-v` 的 XNU 刷屏会在 **9.5 秒内**覆盖整个缓冲区；去掉 `-v` 后才能留住启动早期日志。
+- 最终可用方案：LaunchDaemon `RunAtLoad` 执行 `/sbin/dmesg > /var/log/nvmef-boot-dmesg.log`（+25s 二次采样）。
+
+### 11.2 静态核对全部正常，「模式失配」判断被证伪
+
+| 检查项 | 结果 |
+|---|---|
+| `GetStatus` → `mov eax,[rdi+0xA8]` | 匹配 |
+| `GetOpcode` → `movzx eax,[rdi+0x120]` | **匹配**：`fromFunc` 按 `opcode/modrm_reg/modrm_rm/rex_b` 语义比较并读出偏移（`NVMeFixPlugin.hpp:186-217`），偏移从 0x10A 变为 0x120 不影响 |
+| `IssueIdentifyCommandNew` → `mov [r14+0xC0],r15`（`4d 89 be c0…`） | **匹配**：Sonoma+ 分支期望的正是 `rm=14`(r14)，不是旧式 `mov [r12+0xC0],r15` |
+| `__ZTV16IONVMeController` 第 249 槽 | 仍是 `IOService::activityTickle`，无位移；`__ZTV` 符号即 address point，**不能再 +16** |
+
+### 11.3 DEBUG 运行日志：APST 成功启用
+
+```text
+NVMeFix  nvmef: @ (DBG) handleControllers for 1 controllers
+NVMeFix  nvmef: @ (DBG) Identified model BIWIN X570 PRO 4TB (vid 0x1dee)
+NVMeFix   apst: @ (DBG) APST status 0
+NVMeFix   apst: @ (DBG) Configuring APST
+NVMeFix   apst: @ (DBG) APST enabled: max PS = 4, max round-trip latency = 40000us
+NVMeFix   apst: @ (DBG) APST status 1
+```
+
+`ioreg -rc IONVMeController` 随之出现 `apst = Yes`、`quirks = 0`（vid 0x1dee / did 0x2508，quirks 无黑名单命中）。
+
+**注意间歇性**：此前带 `-v` 的一次启动中，`matchingNotificationHandler` 执行 11 次而 `handleControllers` 一次未跑（`solvedSymbols` 未置位）；去掉 `-v` 后同一份 DEBUG kext 完整跑通。目前**只能记录现象，不能断言 `-v` 是原因**，也未证明 RELEASE 版存在同样问题。
+
+### 11.4 `-nvmefaspm` 实测：链路本已开启 L1
+
+```text
+NVMeFix nvmef: @ (DBG) Activating ASPM on PEGP, currently 0
+NVMeFix nvmef: @ (DBG) ASPM transition on PEGP from 42 to 42
+NVMeFix nvmef: @ (DBG) ASPM transition on PEG0 from 42 to 42
+```
+
+`0x42` 的 bit1 = L1 Entry Enabled → **PCIe 链路 L1 本来就开着**，强制 ASPM 无可改项。
+
+### 11.5 结论：撤回「NVMe 是封装深睡硬地板」
+
+APST 启用 + ASPM L1 已开后，放电静置 2 分钟实测：
+
+| 指标 | APST 前（仅 C-state patch） | APST+ASPM 后 |
+|---|---|---|
+| 封装功耗 | 6.14~6.16W；另一次 6.43W | 6.00 / 6.88 / 6.74W |
+| 封装 C-state C7–C10 | 全 0% | **仍全 0%** |
+| `deep_idle_count` | 0 | **0** |
+| 整机功耗 | ~15.5W（插 USB LAN，口径不同） | 11.79W / 11.17W（电池 85~91%，不可直接归因） |
+
+**NVMe 不是封装深睡的阻塞点。** 第 7 节的「NVMe 硬地板」归因至此正式撤回（第 10 节已撤回「硬件不支持」，本节撤回「设备侧阻塞」）。封装级 idle 的门槛应在别处：XCPM 对伪装平台 `0xA5` 的封装级策略、USB XHCI #2 持续 `kPowerStateOn`（挂 Camera，拔 LAN 已排除）、iGPU RC6 等，需另行取证。
+
+### 11.6 待办
+
+- 恢复 RELEASE kext 后验证 `apst` 是否仍发布，以确认 RELEASE 是否也有间歇性初始化问题。
+- 封装级 idle 门槛另行立项，不再从 NVMe 方向投入。
