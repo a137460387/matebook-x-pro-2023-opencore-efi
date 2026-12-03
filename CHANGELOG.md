@@ -10,6 +10,7 @@
 - **系统更新注意**：Find 是 120 字节精确匹配（5 条 24 字节表项，仅偏移 8/32/56/80/104 的 flag 字节 `00`→`01`），内核版本变化可能失配。失配时 patch 不生效（回到 patch 前行为），不会 panic；每次 macOS 更新后需重新确认匹配
 - **回滚**：config.plist 中把该条 `Enabled` 改 `false`（或删除该条）即可，无需恢复二进制。实机 ESP 上另有备份 `EFI/OC/config.plist.bak-pre-cstate-patch`
 - 本次 Windows clone 未跑 `ocvalidate`（本机无该二进制）；该 config 在 macOS 侧同步 ESP/U350 时已校验通过
+- **发布卫生修正（2026-12-03，不改任何 EFI 内容）**：① 补发 v2.11.1 tag/release（此前只有 commit `bb5be96`，无 tag，其内容被混进 v2.12.0 release 正文）；② v2.12.0 release 正文改为只含 v2.12.0 节，并补上原漏掉的 wifi-reset 验证条（commit `4d6d232`）；③ **v2.11.0 tag 原打错位置**（指向 `bb5be96` 即 v2.11.1 的提交），已移到 Tahoe 同步末提交 `69af766`；④ v2.11.0/v2.11.1 tag 时间重设为各自提交当日，使 GitHub releases 列表按版本号正确排序（GitHub 按 tag 创建时间排，不按版本号）。**其他 clone 需 `git fetch --tags --force` 更新这两个 tag**；旧 v2.11.0 tag 取出的 EFI 会多带 v2.11.1 的三项清理，与 release 描述不符，以新 tag 为准
 
 ## v2.12.0 (2026-12-01)
 - **OpenCore DEBUG → RELEASE（两套 EFI 同步）**。**已实机重启验证通过**（见本节末「重启验证」）——RELEASE 与 DEBUG 功能等价，但 OC 阶段屏幕日志消失属正常现象（`-v` 下 OC 静默几秒后直接进 verbose 内核输出，不是卡死）
