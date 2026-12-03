@@ -1,6 +1,6 @@
 # Huawei MateBook X Pro 2023 — OpenCore EFI
 
-**当前版本：v2.13.0**（2026-12-03）— XCPM C-state 内存 patch（仅 efi-sequoia），核心实测进 C7、放电省 0.85W，已实机验证。详见 [CHANGELOG.md](CHANGELOG.md)。
+**当前版本：v2.13.1**（2026-12-03）— boot-args 去掉 `-v`、新增 `-nvmefaspm`（NVMeFix 间歇性初始化与 `-v` 相关），已实机验证 `apst = Yes`。详见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 适用机型
 - Huawei MateBook X Pro 2023（i7-1360P / Iris Xe）
@@ -55,13 +55,14 @@
 
 ## 已知限制
 - AC 拔插响应 ≤10s（无 ACPI 通知，靠轮询）
-- **空闲功耗偏高**：封装 C-state 全 0%。v2.13.0 的内存 patch 已让核心进 C7、放电省 0.85W；封装仍被顶住，当前定位为 **NVMe APST 未被启用**（硬盘实测支持 APST，NVMeFix 已加载但初始化未完成，无需换盘）。诊断与证据见 [docs/xcpm-cstate-diagnosis.md](docs/xcpm-cstate-diagnosis.md) 第 7/10 节
+- **空闲功耗偏高**：封装 C-state 全 0%。v2.13.0 的内存 patch 已让核心进 C7、放电省 0.85W；封装仍被顶住。已实测排除 NVMe 因素（APST 启用 + PCIe L1 已开后仍全 0），阻塞点待查。诊断与证据见 [docs/xcpm-cstate-diagnosis.md](docs/xcpm-cstate-diagnosis.md) 第 7/10/11/12 节
 - 非满充充电显示和睡眠唤醒待进一步验证
 - USB 扩展坞音频需手动切换输出（macOS 设计行为，非 bug）
 - Apple Music 蓝牙耳机播放受 DRM 限制（黑苹果固有限制）
 - **内置麦克风不可用**：4ch 数字麦克风阵列走 PCH DMIC/Intel SOF（NHLT 表描述），不在 CX11970 HDA codec 上，AppleALC/VoodooHDA 均无法驱动。替代：iPhone 连续互通麦克风、USB 麦克风、蓝牙耳机 HFP。外接 3.5mm 麦克风插孔（codec pin 0x19）理论上可用但未经实测
 
 提示：华为 BLE 鼠标首次配对需长按重置键进入配对模式，清除旧 bond 后重新配对即可。
+- 日常启动不带 `-v`：带 `-v` 时 NVMeFix 可能不初始化（APST 失效）。排障可临时加回，自检 `ioreg -rc IONVMeController -w0 | grep -iE "apst|quirks"`，两键缺失即未初始化
 - WiFi 启动后需约 30s 自动重连：IO80211 scan 状态机时序竞争导致开机扫描列表为空，已用 LaunchDaemon 自动重置 workaround（见安装方法第 5 步）
 
 ## 推荐工具（非 EFI 组件）

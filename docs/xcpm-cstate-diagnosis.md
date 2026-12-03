@@ -403,3 +403,30 @@ APST 启用 + ASPM L1 已开后，放电静置 2 分钟实测：
 
 - 恢复 RELEASE kext 后验证 `apst` 是否仍发布，以确认 RELEASE 是否也有间歇性初始化问题。
 - 封装级 idle 门槛另行立项，不再从 NVMe 方向投入。
+
+---
+
+## 12. NVMeFix 间歇性初始化：与 `-v` 相关，定稿配置（2026-12-03 第五轮）
+
+### 12.1 三次对照启动（同一台机器、同一天）
+
+| 启动 | 构建 | `-v` | 结果 |
+|---|---|---|---|
+| 21:16 | DEBUG 1.1.4 | 有 | 失败：`matchingNotificationHandler` 11 次，`handleControllers` 0 次 |
+| 23:03 | DEBUG 1.1.4 | 无 | 成功：`APST status 0 → Configuring APST → APST status 1` |
+| 23:4x | RELEASE 1.1.4 | 有 | 失败：无 `apst`/`quirks` 属性，UUID `BDF0CF20…` 确为 RELEASE |
+| 随后 | RELEASE 1.1.4 | 无 | 成功：`apst = Yes`、`quirks = 0` |
+
+**结论：间歇性初始化失败，与 `-v` 呈相关（带 `-v` 两次失败、不带两次成功），因果未证明。** 既不是「RELEASE 稳定失败」，也没有证据表明长期保留 DEBUG 能消除间歇性。
+
+### 12.2 定稿配置（已写入 efi-sequoia config，v2.13.1）
+
+```text
+debug=0x100 keepsyms=1 -allow3d -disablegfxfirmware -igfxdvmt ctrsmt=full -vi2c-force-polling -nvmefaspm
+```
+
+- **日常不带 `-v`**。需要排障时临时加回，接受该次启动 NVMeFix 可能不初始化。
+- 保留 `-nvmefaspm`：实测链路本已 L1（`0x42`），该参数无副作用。
+- kext 用 **RELEASE**（`d32c7432…a4d6`），DEBUG 仅取证时使用。
+- 自检方法：某次启动后若怀疑 NVMeFix 未初始化，跑 `ioreg -rc IONVMeController -w0 | grep -iE "apst|quirks"`；两键缺失即未初始化，重启一次通常可恢复。
+- efi-tahoe 未改动（未实机验证）。

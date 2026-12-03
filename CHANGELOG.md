@@ -1,5 +1,16 @@
 # Changelog
 
+## v2.13.1 (2026-12-03)
+- **boot-args 调整（仅 efi-sequoia）**：去掉 `-v`，新增 `-nvmefaspm`。新值：`debug=0x100 keepsyms=1 -allow3d -disablegfxfirmware -igfxdvmt ctrsmt=full -vi2c-force-polling -nvmefaspm`
+- 原因：NVMeFix 1.1.4 在本机存在**间歇性初始化失败**，四次对照启动中带 `-v` 的两次均失败（无 `apst`/`quirks` 属性），不带 `-v` 的两次均成功（DEBUG 与 RELEASE 各一次）。**相关不等于因果，已如实记录**；RELEASE 与 DEBUG 都能正常工作，无需长期保留 DEBUG。排障时可临时加回 `-v`，接受该次启动 NVMeFix 可能失效
+- `-nvmefaspm` 实测无副作用：日志 `ASPM transition on PEGP from 42 to 42`，`0x42` bit1 = L1 Entry Enabled，链路本已开启 L1
+- **撤回「NVMe 是封装深睡硬地板」**：APST 启用（`APST status 1`，max PS4/40ms）且 ASPM L1 已开后，封装 C-state C7–C10 仍全 0、`deep_idle_count=0`。硬盘支持 APST、驱动已能启用、链路已开 L1，封装深睡仍不解锁 → 阻塞点在别处（XCPM 对 `0xA5` 伪装平台的封装级策略 / USB XHCI / iGPU RC6，待查）。证据见 [docs/xcpm-cstate-diagnosis.md](docs/xcpm-cstate-diagnosis.md) 第 11、12 节
+- 取证方法留档：`log show` 抓不到 Lilu 插件日志；`dmesg` 有效但 `kern.msgbuf` 固定 128K（`msgbuf=` boot-arg 不被采纳）；`-v` 刷屏 9.5 秒即覆盖缓冲区；可用方案为 LaunchDaemon 启动早期 `dmesg` 落盘（取证后已卸载删除）
+- **C-state patch 的收益不变**（核心 C7、放电省 0.85W），本版不影响该 patch
+- **efi-tahoe 未改动**（未实机验证）
+- **回滚**：把 boot-args 改回 `-v debug=0x100 keepsyms=1 -allow3d -disablegfxfirmware -igfxdvmt ctrsmt=full -vi2c-force-polling` 即可，无二进制变更
+- 本版 config 已在实机运行验证（RELEASE kext、无 `-v`、`apst = Yes`）；Windows clone 未跑 ocvalidate（无该二进制）
+
 ## v2.13.0 (2026-12-03)
 - **XCPM C-state 内存 patch（仅 efi-sequoia）**：`Kernel→Patch` 新增第 4 条 `XCPM tbl_0x1000: enable C7-C10 flags (experimental)`，Find/Replace 把内核 `__DATA` 段 `tbl_0x1000` 的 C7/C7s/C8/C9/C10 五档 flag 字节 `00`→`01`（`Count=1`、`Limit=0`、`Identifier=kernel`、`MinKernel 24.0.0`/`MaxKernel 24.99.99`）。**不改磁盘内核、不改 `Cpuid1Data`**（仍为 `0xA5`），只在每次引导时改内存
 - 根因：`Cpuid1Data` 伪装 model `0xA5`(Comet Lake) 使 XCPM `_xcpm_bootstrap` 选中 `tbl_0x1000`，该表 C7~C10 五档 flag 全 0，核心深睡止步 C6、封装 C-state 全 0%。完整证据链（跳转表选表逻辑、两张表逐字节对比、`_xcpm_idle`/`_xcpm_cpu_halt` 与 `requireMaxBusStall` 逆向、patch 点文件偏移）见 [docs/xcpm-cstate-diagnosis.md](docs/xcpm-cstate-diagnosis.md) 第 1~9 节
