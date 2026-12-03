@@ -1,6 +1,6 @@
 # Huawei MateBook X Pro 2023 — OpenCore EFI
 
-**当前版本：v2.12.0**（2026-12-01）— OpenCore DEBUG → RELEASE（两套 EFI 同步），efi-sequoia 已实机重启验证通过。详见 [CHANGELOG.md](CHANGELOG.md)。
+**当前版本：v2.13.0**（2026-12-03）— XCPM C-state 内存 patch（仅 efi-sequoia），核心实测进 C7、放电省 0.85W，已实机验证。详见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 适用机型
 - Huawei MateBook X Pro 2023（i7-1360P / Iris Xe）
@@ -55,6 +55,7 @@
 
 ## 已知限制
 - AC 拔插响应 ≤10s（无 ACPI 通知，靠轮询）
+- **空闲功耗偏高**：封装 C-state 全 0%（NVMe 无 APST 空闲档顶住封装级 idle）。v2.13.0 的内存 patch 已让核心进 C7、放电省 0.85W，但封装收益被硬地板封顶；诊断与证据见 [docs/xcpm-cstate-diagnosis.md](docs/xcpm-cstate-diagnosis.md)
 - 非满充充电显示和睡眠唤醒待进一步验证
 - USB 扩展坞音频需手动切换输出（macOS 设计行为，非 bug）
 - Apple Music 蓝牙耳机播放受 DRM 限制（黑苹果固有限制）
