@@ -254,3 +254,28 @@ machdep.xcpm.io_cst_control_enabled: 1
 
 - `b00t0x/WhateverXe#227`：RPL-U 同现象「~7W package power at nominal idle, 0% package C-state residency, cores only briefly in C6」，归因 XCPM idle table 禁用深档；被判 out-of-scope，建议做成 CpuTopologyRebuild opt-in（未实现）。
 - `labrouss/S0ixStandby#7`：同代机 Linux s2idle 可达 PC10 ~95% / 0.78W，佐证是 macOS 驱动层限制、非硬件。
+
+## 9. OpenCore 内存 Patch 实验（2026-12-03）——已验证有效
+
+方式：OpenCore Kernel→Patch 内存补丁（不改磁盘内核），Find/Replace 精确改 tbl_0x1000 的 C7~C10 flag 字节 00→01。
+
+实测结果（用户实机回传）：
+
+| 指标 | Patch 前 | Patch 后 |
+|---|---|---|
+| 核心 C-state | 只到 C6 | C7 25.65% ✅ |
+| 封装 C-state | 全 0% | 仍全 0%（NVMe 硬地板） |
+| 插电封装功耗 | 7.03W | 6.51~6.79W |
+| 放电封装功耗 | ~7W | 6.14~6.16W（-0.85W） |
+| deep_idle_count | 0 | 0 |
+| 续航估算 | ~3.1h | ~3.3h（+12min） |
+
+结论：
+
+- Patch 生效：核心能进 C7，放电省 0.85W
+- 封装仍被 NVMe 无 APST 顶住，收益被硬地板封顶
+- 无副作用，保留 patch
+- 每次系统更新需重新确认 Find 匹配（内核版本变化可能偏移）
+
+配置位置：`efi-sequoia/EFI/OC/config.plist` → Kernel→Patch
+回滚备份：`config.plist.bak-pre-cstate-patch`
