@@ -153,12 +153,14 @@ sysctl machdep.xcpm.deep_idle_count machdep.cpu.model
 ## 7. 设备侧阻塞诊断（2026-12-03）
 
 > 数据来源：ioreg/powermetrics 由文档作者只读采集；**「拔 USB LAN 后重测」一步由用户在物理机执行并回传**（作者无法插拔设备/重启该机）。
+>
+> **⚠️ 本节 NVMe 结论已于 2026-12-03 第三轮取证撤回，见第 10 节。** 原文保留供追溯，但「BIWIN 无 APST 空闲档」「只能换盘」均被 Identify Controller 实测否定。
 
-### 已坐实的阻塞源
+### 已坐实的阻塞源（NVMe 行已作废）
 
 | 设备 | 状态 | 判断 |
 |---|---|---|
-| NVMe（BIWIN X570 PRO） | `CurrentPowerState=2/MaxPowerState=2`，无 APST 空闲档 | 硬地板：PCIe 链路进不了 L1.2，封装深睡被顶住 |
+| ~~NVMe（BIWIN X570 PRO）~~ | ~~`CurrentPowerState=2/MaxPowerState=2`，无 APST 空闲档~~ | **作废**：`IOPowerManagement=2` 是 IOService 电源档，不是 NVMe PS；IOReport 的 `OFF/PAUSE/ACTIVE` 也不是 PS0–PS31。实测 NPSS=4、APSTA=1、PS3/PS4 为非工作档（第 10 节）|
 | USB XHCI #2（挂 Realtek LAN + Camera） | `kPowerStateOn 100%`，从未 suspend | 第二阻塞源 |
 | USB XHCI #1 | `kPowerStateSuspended 99%` | 正常（对照组）|
 | IGPU | Utilization 0% | 非阻塞源 |
@@ -166,22 +168,22 @@ sysctl machdep.xcpm.deep_idle_count machdep.cpu.model
 ### 拔 USB LAN 验证（用户实测回传）
 
 拔掉 Realtek USB LAN 后重测：Package C-state 仍全 0%。
-结论：USB LAN 不是主因，NVMe 是硬地板。
+结论：USB LAN 不是主因。~~NVMe 是硬地板~~ → **NVMe 仍是嫌疑，但机制改为「APST 未被配置」而非「硬件无空闲档」**（第 10 节）。
 
-### 最终结论
+### 最终结论（已修正）
 
 C-state 全 0% 的根因是两层叠加：
 
-1. XCPM 表禁用 C7~C10（CPUID 伪装 0xA5 → tbl_0x1000），见第 2~4 节（内核静态反汇编坐实）。
-2. NVMe 无 APST 空闲档 → PCIe 链路无法进 L1.2 → 封装深睡硬地板（ioreg 实测 + 用户拔 LAN 实验佐证）。
+1. XCPM 表禁用 C7~C10（CPUID 伪装 0xA5 → tbl_0x1000），见第 2~4 节（内核静态反汇编坐实）。**已由第 9 节内存 patch 解除，核心进 C7。**
+2. ~~NVMe 无 APST 空闲档~~ → **NVMe 支持 APST 但当前未被启用**：NVMeFix 1.1.4 已加载却未发布 `apst`/`quirks` 键，初始化未完成（第 10 节）。PCIe 链路因此进不了 L1.2，封装深睡仍被顶住。
 
-两者均无安全软件修复路径：
+修复路径（原「均无安全软件修复路径」作废）：
 
 - 改 `Cpuid1Data` 到 0x8E 已验证失败（功耗恶化，见第 6 节）。
-- NVMe APST 需换有 macOS 原生支持的盘（硬件更换）。
-- 直接 patch 内核 C-state 表风险高，且 NVMe 仍顶住，收益被硬地板封顶。
+- ~~NVMe APST 需换有 macOS 原生支持的盘（硬件更换）~~ → **无需换盘**，修复 NVMeFix 初始化即可（第 10 节）。
+- 直接 patch 内核 C-state 表风险高 → 已用 OpenCore 内存 patch 替代（第 9 节，不改磁盘内核）。
 
-**接受现状**：续航 ~3h（电池健康 78% + 封装空闲 7W + 整机空闲 15.5W）。
+**接受现状**：续航 ~3h（电池健康 78% + 封装空闲 7W + 整机空闲 15.5W）。**此为本轮取证前的状态，NVMeFix 修复后有望改善。**
 
 > 待验证边界：「LTR 阻塞」为从 D-state/suspend 占比反推的推断，非直接读取 PCIe LTR capability 寄存器（macOS 用户态工具不暴露该寄存器原值）。
 
@@ -224,7 +226,7 @@ machdep.xcpm.deep_idle_count: 0        # BSP 从未进过封装深睡
 machdep.xcpm.io_cst_control_enabled: 1
 ```
 
-→ 当前 `maxbusdelay` 全开，说明封装进不去深睡**不是** maxbusdelay 在顶（第 2.2 节的 flag=0 才是软件主因）；但即便改表放开 flag，NVMe 无 APST（第 7 节硬地板）仍会阻止链路进 L1.2。两层独立。
+→ 当前 `maxbusdelay` 全开，说明封装进不去深睡**不是** maxbusdelay 在顶（第 2.2 节的 flag=0 才是软件主因）；但即便改表放开 flag，NVMe APST 未被配置（第 10 节，原「无空闲档」归因已撤回）仍会阻止链路进 L1.2。两层独立。
 
 ### 8.4 `_xcpm_cpu_model` 32 处引用分类（坐实「20+ 处」）
 
@@ -243,12 +245,12 @@ machdep.xcpm.io_cst_control_enabled: 1
 
 | 目标 | patch 点 | 证据 | 风险 |
 |---|---|---|---|
-| 放开 C7~C10 flag | tbl_0x1000 flag 字节：文件偏移 **`0xA69468`(C10)/`0xA69480`(C9)/`0xA69498`(C8)/`0xA694B0`(C7s)/`0xA694C8`(C7)**，`00→01` | `xxd` 实证字节；表在 `__DATA` 可写段（vmaddr 0xc00000，非 __DATA_CONST）| 低（仅放开软件门）；但 NVMe 硬地板仍在，预期封装仍难进 C8+ |
+| 放开 C7~C10 flag | tbl_0x1000 flag 字节：文件偏移 **`0xA69468`(C10)/`0xA69480`(C9)/`0xA69498`(C8)/`0xA694B0`(C7s)/`0xA694C8`(C7)**，`00→01` | `xxd` 实证字节；表在 `__DATA` 可写段（vmaddr 0xc00000，非 __DATA_CONST）| 低（仅放开软件门）；但 NVMe APST 未启用（第 10 节），预期封装仍难进 C8+ |
 | 让 0xBA(真 RPL) 不 panic | `_xcpm_bootstrap` 跳转表 `0xffffff800046e248`（106 项，每项 4B 相对偏移），上限 `cmpl $0x69`（行 `0x46de15`）| `0xBA−0x3C=0x7E>0x69`→panic | 高：需扩表并指向合适分类，错误即启动 panic |
 | 绕过 deep-idle panic | 不适用 | panic 仅 `_debug_boot_arg` 开启时触发 | 生产内核默认不 panic，无需绕 |
 
 - **无 boot-arg/sysctl 能直接放开 C-state 表**：`machdep.xcpm.*` 全是运行时 plimit/epp/thermal 调参，无「启用 C8/C10 档」开关；`maxbusdelay` 可写但本机已全开，改它无意义。
-- **直接 patch kernel 字节**需关 SIP + 签名，且每次系统更新失效；收益被 NVMe 硬地板封顶，不建议。
+- **直接 patch kernel 字节**需关 SIP + 签名，且每次系统更新失效；收益被 NVMe APST 未启用封顶（第 10 节），不建议。
 
 ### 附：上游对口
 
@@ -264,7 +266,7 @@ machdep.xcpm.io_cst_control_enabled: 1
 | 指标 | Patch 前 | Patch 后 |
 |---|---|---|
 | 核心 C-state | 只到 C6 | C7 25.65% ✅ |
-| 封装 C-state | 全 0% | 仍全 0%（NVMe 硬地板） |
+| 封装 C-state | 全 0% | 仍全 0%（NVMe APST 未启用，见第 10 节） |
 | 插电封装功耗 | 7.03W | 6.51~6.79W |
 | 放电封装功耗 | ~7W | 6.14~6.16W（-0.85W） |
 | deep_idle_count | 0 | 0 |
@@ -273,9 +275,66 @@ machdep.xcpm.io_cst_control_enabled: 1
 结论：
 
 - Patch 生效：核心能进 C7，放电省 0.85W
-- 封装仍被 NVMe 无 APST 顶住，收益被硬地板封顶
+- 封装仍全 0%（当时归因「NVMe 无 APST」，**该归因已撤回，见第 10 节**）
 - 无副作用，保留 patch
 - 每次系统更新需重新确认 Find 匹配（内核版本变化可能偏移）
 
 配置位置：`efi-sequoia/EFI/OC/config.plist` → Kernel→Patch
 回滚备份：`config.plist.bak-pre-cstate-patch`
+
+---
+
+## 10. NVMe APST 取证：撤回「硬盘不支持/只能换盘」（2026-12-03 第三轮）
+
+> 数据来源：macOS 侧只读采集（`GetIdentifyData` 公开 SMART 接口，只发 Identify，不发 Set Features）+ 上游源码静态核对。仓库 EFI 未改动。
+
+### 10.1 实测 Identify Controller（内置盘）
+
+| 字段 | 结果 |
+|---|---|
+| 型号/固件 | BIWIN X570 PRO 4TB / FWX1223A |
+| `NPSS` | 4（支持 PS0–PS4，共 5 档）|
+| `APSTA` | `0x01` → **支持自主电源状态转换（APST）** |
+| PS3 | 非工作档，0.025W，进入 5ms、退出 2.5ms（往返 7.5ms）|
+| PS4 | 非工作档，0.0035W，进入 5ms、退出 35ms（往返 40ms）|
+
+两档往返延迟均低于 Linux/NVMeFix 默认阈值 `100000us`(100ms)。
+
+**结论：排除「硬盘真不支持 APST」，排除「必须换盘」。** 第 7 节原判断的证据缺陷：
+- `IOPowerManagement CurrentPowerState=2/MaxPowerState=2` 是 **IOService 电源档**，不是 NVMe PS0–PS31；
+- IOReport 读出的 `OFF/PAUSE/ACTIVE`（当前 ACTIVE、进入次数 1）是 **IOService 电源状态名**，同样不是 NVMe PS；
+- 两者都不能推出「无 APST 空闲档」。本轮用 Identify PSD 直接补强。
+
+### 10.2 对照 Linux 与 NVMeFix 源码
+
+- Linux [`drivers/nvme/host/core.c:2972-3070`](https://github.com/torvalds/linux/blob/d06ce6f1eb5eeffd4ebcfde345dc34a98131d106/drivers/nvme/host/core.c#L2972-L3070)：按 `APSTA` + 非工作档 + 延迟生成 APST 表，写 Feature `0x0C`。
+- NVMeFix [`nvme_apst.cpp:24-150`](https://github.com/acidanthera/NVMeFix/blob/48622207fb2bd4e2132013eacfcea70b726189ba/NVMeFix/nvme_apst.cpp#L24-L150)：同机制，`enableAPST()` 末尾必然 `entry.controller->setProperty("apst", entry.apste)`（第 49 行）；`quirks` 键在 `NVMeFix.cpp:288` 发布，位于 Identify 成功之后。
+- `apstAllowed()` = `!(quirks & NVME_QUIRK_NO_APST) && ps_max_latency_us > 0`，默认 `ps_max_latency_us = 100000`。
+- quirks 黑名单核对（`nvme_quirks.cpp`）：`NO_APST` 仅命中 Toshiba THNSF5256GPUK(0x1179) 与 Samsung 960 EVO + ASUS PRIME B350M-A/Z370-A 组合；**BIWIN 不在任何 quirk 表中** → 不是被黑名单禁用。
+
+### 10.3 本机异常点：NVMeFix 已加载但初始化未完成
+
+- `org.acidanthera.NVMeFix 1.1.4` 已加载（`kmutil showloaded`），但控制器上 **`apst`、`quirks` 键均不存在**。
+- 按源码，`quirks` 在 Identify 成功后立即发布、`apst` 在 `enableAPST()` 末尾无条件发布；两键都缺 → **执行流在到达这两处之前就返回了**。
+- 可能断点（`NVMeFix.cpp`）：`solveSymbols()` 失败（第 53/94 行，含 `PM.solveSymbols` 的 vtable `__ZTV16IONVMeController` slot 249 routeVirtual）、`Ignoring Apple controller`(223)、`identify()` 失败(270-273)、`ctrl` 缓冲为空(276-281)。
+- 静态核对：所需函数符号与 vtable 目标在 IONVMeFamily 中**仍存在**，不能归因于「函数被删」；更可能是**结构偏移/指令模式匹配失败**（`fromFunc` 的 opcode/offset 模式）或内部 Identify 失败。**具体原因尚未坐实。**
+- 现用二进制为 **RELEASE 构建**：`Failed to solve symbols`、`Configuring APST`、`APST status`、`Publishing %u states` 等 DBGLOG 字符串**均不存在于二进制中**（已逐串计数核对），故 RELEASE 下无法从日志定位断点。
+- 未找到原生 APST boot-arg/sysctl；NVMeFix 无单独「强制 APST」开关，`ps-max-latency-us` 只调阈值（默认已足够）。
+
+### 10.4 取证边界
+
+- 公开 SMART 接口只能读 Identify，**不能读 Feature `0x0C`**，故固件内 APST 实际开关值仍未验证。
+- 「NVMe 顶住封装深睡」仍是**推断**（基于拔 LAN 后 C-state 仍 0% + APST 未配置），未直接读取 PCIe LTR/L1.2 寄存器。
+
+### 10.5 唯一下一步
+
+换 **DEBUG 版 NVMeFix** + boot-arg `-nvmefdbg`，重启后抓日志中的：
+- `Failed to solve symbols` → 符号/模式匹配问题
+- `Failed to identify controller` / `issueIdentifyCommand failed` → Identify 路径问题
+- `Configuring APST` / `APST status %d` → 已走到 APST 配置
+
+即可定位初始化断点。注意：上游最新 **release 是 1.1.3**（2025-07-07），本机 1.1.4 来自 master `4862220`（Bump version，2025-07-13）之后的构建；DEBUG 包需取对应 commit 的构建或自行编译，**不能直接拿 1.1.3 DEBUG 覆盖 1.1.4**（版本/常量可能不一致）。
+
+### 10.6 旁证：Samsung 980 PRO 同样支持 APST
+
+外接 980 PRO 2TB（FW 5B2QGXA7）经 RTL9210 USB 桥接取证：APSTA byte265=`0x01`，PS3=40mW、PS4=5mW（均 NOPS=1）。详见 [nvme-980pro-apst-evidence.md](nvme-980pro-apst-evidence.md)。该盘可作为「换盘对照实验」素材，但**当前证据表明无需换盘**。

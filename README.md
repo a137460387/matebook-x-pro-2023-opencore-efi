@@ -55,7 +55,7 @@
 
 ## 已知限制
 - AC 拔插响应 ≤10s（无 ACPI 通知，靠轮询）
-- **空闲功耗偏高**：封装 C-state 全 0%（NVMe 无 APST 空闲档顶住封装级 idle）。v2.13.0 的内存 patch 已让核心进 C7、放电省 0.85W，但封装收益被硬地板封顶；诊断与证据见 [docs/xcpm-cstate-diagnosis.md](docs/xcpm-cstate-diagnosis.md)
+- **空闲功耗偏高**：封装 C-state 全 0%。v2.13.0 的内存 patch 已让核心进 C7、放电省 0.85W；封装仍被顶住，当前定位为 **NVMe APST 未被启用**（硬盘实测支持 APST，NVMeFix 已加载但初始化未完成，无需换盘）。诊断与证据见 [docs/xcpm-cstate-diagnosis.md](docs/xcpm-cstate-diagnosis.md) 第 7/10 节
 - 非满充充电显示和睡眠唤醒待进一步验证
 - USB 扩展坞音频需手动切换输出（macOS 设计行为，非 bug）
 - Apple Music 蓝牙耳机播放受 DRM 限制（黑苹果固有限制）

@@ -4,7 +4,7 @@
 - **XCPM C-state 内存 patch（仅 efi-sequoia）**：`Kernel→Patch` 新增第 4 条 `XCPM tbl_0x1000: enable C7-C10 flags (experimental)`，Find/Replace 把内核 `__DATA` 段 `tbl_0x1000` 的 C7/C7s/C8/C9/C10 五档 flag 字节 `00`→`01`（`Count=1`、`Limit=0`、`Identifier=kernel`、`MinKernel 24.0.0`/`MaxKernel 24.99.99`）。**不改磁盘内核、不改 `Cpuid1Data`**（仍为 `0xA5`），只在每次引导时改内存
 - 根因：`Cpuid1Data` 伪装 model `0xA5`(Comet Lake) 使 XCPM `_xcpm_bootstrap` 选中 `tbl_0x1000`，该表 C7~C10 五档 flag 全 0，核心深睡止步 C6、封装 C-state 全 0%。完整证据链（跳转表选表逻辑、两张表逐字节对比、`_xcpm_idle`/`_xcpm_cpu_halt` 与 `requireMaxBusStall` 逆向、patch 点文件偏移）见 [docs/xcpm-cstate-diagnosis.md](docs/xcpm-cstate-diagnosis.md) 第 1~9 节
 - **实机验证有效**（2026-12-03，用户回传 `powermetrics`）：核心 C7 residency **25.65%**（patch 前只到 C6）；放电封装功耗 **6.14~6.16W**（patch 前 ~7W，**-0.85W**）；插电 6.51~6.79W（前 7.03W）；续航估算 ~3.1h→~3.3h。无副作用，保留
-- **收益被硬地板封顶**：封装 C-state 仍全 0%、`machdep.xcpm.deep_idle_count` 仍 0 —— NVMe（BIWIN）无 APST 空闲档顶住封装级 idle（文档第 7 节）。进一步收益需换盘或 NVMe 驱动侧方案，**探索中，未实现**
+- **收益被封顶**：封装 C-state 仍全 0%、`machdep.xcpm.deep_idle_count` 仍 0。**原归因「NVMe（BIWIN）无 APST 空闲档」已于同日第三轮取证撤回**：Identify Controller 实测 NPSS=4、APSTA=0x01、PS3=25mW/PS4=3.5mW 均为非工作档 → 硬盘支持 APST，**无需换盘**；真实问题是 NVMeFix 1.1.4 已加载但未发布 `apst`/`quirks` 键（初始化未完成）。详见文档第 10 节，下一步换 DEBUG 版 NVMeFix + `-nvmefdbg` 定位断点
 - 已失败并回滚的方案：`Cpuid1Data` 改 `0x8E`(KBL-U) 以改选 `tbl_0x200` —— 插电功耗暴涨 24.75W、C-state 仍 0%，已回滚 `0xA5`（文档第 6 节）
 - **efi-tahoe 不含此 patch**（`Kernel→Patch` 仍 3 条 HT 补丁）：Darwin 25 内核偏移未取证，且 Tahoe 从未实机验证
 - **系统更新注意**：Find 是 120 字节精确匹配（5 条 24 字节表项，仅偏移 8/32/56/80/104 的 flag 字节 `00`→`01`），内核版本变化可能失配。失配时 patch 不生效（回到 patch 前行为），不会 panic；每次 macOS 更新后需重新确认匹配

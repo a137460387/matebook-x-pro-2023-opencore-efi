@@ -32,7 +32,7 @@ Identify Controller **byte 265 (APSTA) = 0x01**，bit0 = 1 → **Autonomous Powe
 | 4 | 0x03 | 0.0050W | 1 | 500us | 9500us | 10000us |
 
 - flags bit0 = 功率标度（1 → 0.0001W，0 → 0.01W），bit1 = NOPS（非操作态）。依据 smartmontools `src/nvmeprint.cpp:386` `format_power(..., ((ps.flags & 0x01) ? 1 : 2))`。
-- **PS3 = 40mW、PS4 = 5mW，均为 NOPS=1 的非操作态** → 有真正的空闲低功耗档，与内置 BIWIN「无 APST 空闲档」形成对照（BIWIN 侧证据见 `xcpm-cstate-diagnosis.md` 第 7 节）。
+- **PS3 = 40mW、PS4 = 5mW，均为 NOPS=1 的非操作态** → 有真正的空闲低功耗档。注：内置 BIWIN 经 macOS 侧 Identify 实测**同样支持 APST**（NPSS=4、APSTA=1、PS3=25mW/PS4=3.5mW），原「BIWIN 无空闲档」结论已撤回，见 `xcpm-cstate-diagnosis.md` 第 10 节。
 - PS3 总延迟 3.2ms、PS4 总延迟 10ms。Linux nvme 驱动默认 `default_ps_max_latency_us=100000`，两档都在允许范围内；**macOS IONVMeFamily 是否主动配置 APST 仍待验证**（这正是当前探索方向）。
 
 ## 取证限制（必须说明）
@@ -58,4 +58,6 @@ sudo powermetrics --samplers cpu_power -n 3 | grep -E "package power|C-state res
 sysctl machdep.xcpm.deep_idle_count
 ```
 
-判据：若换盘后封装 C-state 出现非 0 residency 且 `deep_idle_count > 0`，则「NVMe 硬地板」结论被解除；若仍全 0%，则阻塞源不止 NVMe，需回到第 7 节继续查 LTR/其他设备。
+判据：若换盘后封装 C-state 出现非 0 residency 且 `deep_idle_count > 0`，说明阻塞确在 NVMe 侧；若仍全 0%，则阻塞源不止 NVMe，需回到第 7 节继续查 LTR/其他设备。
+
+**注意**：后续取证已证明内置 BIWIN 也支持 APST，问题是 NVMeFix 初始化未完成而非硬件不支持（第 10 节）。因此**优先修复 NVMeFix，换盘仅作对照实验**，不是必需路径。
