@@ -430,3 +430,44 @@ debug=0x100 keepsyms=1 -allow3d -disablegfxfirmware -igfxdvmt ctrsmt=full -vi2c-
 - kext 用 **RELEASE**（`d32c7432…a4d6`），DEBUG 仅取证时使用。
 - 自检方法：某次启动后若怀疑 NVMeFix 未初始化，跑 `ioreg -rc IONVMeController -w0 | grep -iE "apst|quirks"`；两键缺失即未初始化，重启一次通常可恢复。
 - efi-tahoe 未改动（未实机验证）。
+
+---
+
+## 13. 封装 C-state 线收束：Linux 原始计数器证明差距被高估（2026-12-04）
+
+### 13.1 三系统功耗对照（放电、空闲、各自默认/平衡策略）
+
+| 系统 | 整机放电功耗 | 封装深睡证据 |
+|---|---|---|
+| Linux balanced | 7.69W | turbostat `Pkg%pc8≈81%`（推导值）|
+| Linux performance | 8.17W | `Pkg%pc8≈82.5%`；Uncore 4400MHz、EPB=0 |
+| macOS 15.8.3 | 11.79W | powermetrics C8=0%（直接读 MSR 0x630）|
+| Windows 平衡 | 15.74W | 未测 |
+
+### 13.2 Linux 原始 MSR 取证（决定性）
+
+```text
+rdmsr 0x630（PKG_C8_RESIDENCY）10 秒增量：0x1bab84c8 ≈ 464M 周期
+TSC 2.611GHz → 驻留 ≈ 0.178s / 10s ≈ **1.78%**
+0x631 / 0x632（C9/C10）恒 0 → RPL-P 最高只到 C8
+MSR_PKG_CST_CONFIG_CONTROL = 0x74008008（locked，pkg-cstate-limit=8 unlimited）
+```
+
+**turbostat 的 `Pkg%pc8≈81%` 是多 MSR 组合的推导值，不是直接读 0x630。** Linux 真实 C8 驻留只有约 1.78%，与 macOS powermetrics 的 0% 属同一量级（均接近零）。此前「Linux 能大量进 C8 而 macOS 完全不能」的对比口径不成立。
+
+### 13.3 macOS 侧逆向结论（第四轮，只读）
+
+- 普通空闲走 `_machine_idle → _xcpm_idle`（MWAIT）；`_xcpm_cpu_halt` 仅用于 **系统睡眠/CPU 下线**（`_pmCPUHalt +0x48`）。旧文档把 `_xcpm_cpu_halt` 当普通封装入口是错误分工。
+- `deep_idle_count` 只在 BSP 从 deep-idle MWAIT 返回后 +1，不检查实际进入档位；普通空闲时为 0 是正常口径，**不能用作封装深睡诊断**。
+- `_xcpm_idle` 选档条件：表项 flag != 0、ratio/rate 限制、`target_residency <= 距下次 deadline 的剩余空闲时间`。C8 门槛 **1ms**（`0xF4240` ns），C10 2.6ms；旧文档误写为秒（差 1000 倍）。
+- 本机 package idle exits 约 920–1707 次/秒，与「深档常因空闲窗口不足未被选择」相符，但未逐次追踪，不能断言唯一原因。
+- `model=0xA5` 只把 `_xcpm_config+0xc4` 置 0，关闭 `_xcpm_cpu_halt` 内的 C8–C10 统计读取；**不影响普通 idle 进入，也不影响 PMTelemetry/powermetrics**。
+- powermetrics 走 `libIOReport → pmtelemetry → rdmsr`，C8 通道 ID 内嵌 `630`；该路径不读 XCPM C-state 表，**不存在「model 不符导致恒读 0」**。
+- Uncore：XCPM 对 MSR 0x620 只有 wrmsr，动态 MBD/Uncore 钳制仅限内部型号 0x200/0x2000（本机 0x1000 不走）；实测 `MSR 0x621 RING_PERF_STATUS` 瞬时 ratio 0x04/0x0c/0x16 → **Uncore 会动态降频，没有锁 4.4GHz**。瞬时值不代表采样期平均。
+
+### 13.4 最终结论
+
+1. **封装 C-state 线收束**：macOS 与 Linux 的真实 C8 驻留都接近零，不存在结构性禁用；整机 4W 差距不应归因于封装 C-state。
+2. **核心 C7 patch 保留**（实测放电省 0.85W）。
+3. 后续优化优先级：**GPU/显示电源管理** > Uncore 采样期平均 ratio 与功耗关联 > 后台进程分析。
+4. 若未来要重启封装方向，需先在同一窗口内同时取原始 0x630 增量与 PKGC_C8_ENTRANCE_COUNTER 增量，区分「真没进」与「计数器问题」。
