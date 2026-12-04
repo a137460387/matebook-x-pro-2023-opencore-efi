@@ -516,3 +516,42 @@ Linux 7.69W vs macOS 11.79W 的差距**不来自封装 C-state**，候选方向�
 - **C-state 内存 patch 保留**：核心 C7 有效，放电省 0.85W
 - **封装深睡不再投入**：与 Linux 同量级，非缺陷
 - 后续优化转向 GPU/显示电源管理
+
+---
+
+## 14. 突破：Core 0 常驻活跃的根因 = VoodooI2C polling 模式（2026-12-04）
+
+> 第 13 节收束时误以为封装 C-state 与 Linux 同量级即无问题；本轮发现真正问题在核心侧：**一个核从未睡过**。
+
+### 14.1 发现：Core 0 几乎从不睡眠
+
+```text
+Core 0 C-state residency: 0.47~0.68%   ← 99.5% 时间活跃
+Core 1 C-state residency: 22~62%（部分睡眠）
+Core 2/3 C-state residency: 98~99%（正常深睡）
+封装 C-state: 全 0%（硬件条件：所有核心深睡才能进封装深档）
+```
+
+CPU 整体 92% idle、无高 CPU 用户进程、Load Avg 却高达 10 → 典型的**内核态轮询/短促唤醒**特征。
+
+### 14.2 决定性实验：禁用 VoodooI2C 三件套
+
+禁用 `VoodooI2C` + `VoodooI2CHID` + `VoodooInput`（Enabled=false，重启后）：
+
+| 指标 | 禁用前（polling 运行中） | 禁用后 |
+|---|---|---|
+| Core 0 驻留 | **0.47~0.68%** | **16~53%** |
+| 封装 C-state | 全 0% | **0.63~4.67%（C2/C3）** |
+
+**实锤：VoodooI2C 的轮询模式就是 Core 0 常驻活跃、封装深睡被顶住的根因。** 实验后已恢复三个 kext（config 与备份逐字节一致），触控板功能恢复。
+
+### 14.3 为什么是 polling
+
+本 EFI 的 VoodooI2C 为定制修复版（触控板 D0 上电 + polling 模式，见 README 功能状态表）。轮询模式 = 内核线程持续读取 I2C 控制器状态，该线程常驻 Core 0；中断模式下驱动只在硬件事件时被唤醒。Linux 触控板走原生中断，无此问题——这解释了 Linux 整机 7.69W vs macOS 11.79W 差距的归属。
+
+### 14.4 取舍与后续
+
+- **现状**：polling 换来了触控板可用，代价是 Core 0 不睡 + 封装深睡被顶 + 约 4W 额外功耗
+- **解法方向**：查当年改 polling 的原因（断触/卡顿/完全不工作？），若该问题有其他解法，则可改回中断模式，触控板与省电兼得
+- **取证教训**：`kextunload` 对有活跃 IOService 实例的 kext 无效（"in use or retained"），验证只能走重启 + config 禁用
+- 附带修正：mobiletimerd 曾被怀疑（User% 21~28%），`killall` 重启后 CPU 归 0 但 Core 0 依旧活跃，已排除
