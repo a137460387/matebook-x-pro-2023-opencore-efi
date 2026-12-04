@@ -1,5 +1,15 @@
 # Changelog
 
+## v2.14.0 (2026-12-04)
+- **触控板/触屏全面切换到中断模式（VoodooI2C polling → interrupt），修复 Core 0 常驻活跃与约 4W 功耗差距**。已实机验证：触控板正常、触屏正常、Core 0 驻留从 0.5% 升至 48.7~59.1%、封装 C-state 从全 0 升至 28.6~30.9%（首次稳定出现 C6 4.5~5.5%）
+- **根因链**：手写 `SSDT-TPL1` 的 `GpioInt` pin `0x00F1`（241）与原厂 DSDT `GNUM(0x090E0011)` 计算结果 `0x0151`（337，`GPCL[14][8]=0x0140 + 0x11`）不符 → VoodooI2C 中断注册错误引脚 → 触屏中断无数据 → 全局 `-vi2c-force-polling` 被迫启用 → 内核线程常驻 Core 0 → 封装深睡被顶 → 整机多耗约 4W（Linux 对照 7.69W vs macOS 11.79W）
+- **改动（两套 EFI 同步）**：① `SSDT-TPL1.aml` 两处 `GpioInt` pin `0x00F1 → 0x0151`（iasl 重编译，456 字节，与原版差 8 字节）；② `boot-args` 删除 `-vi2c-force-polling`。efi-tahoe 的 SSDT 修正同步但**未实机验证**
+- 实机验证过程：先全局去 polling（触控板正常、触屏失效）→ 确认触屏 I2C1 与触控板 I2C0 是不同控制器 → 对照 Linux 的 I2C 控制器 APIC 中断与 Windows 原厂 IRQ 分配（触控板 1024/触屏 1025）→ dump 原厂 DSDT，还原 `GNUM`/`INUM`/`GPC1`/`GPCL` 公式链 → 算出正确 pin `0x0151` → 重编译替换 → 触屏中断模式正常工作
+- **已知权衡**：中断模式下触屏点击/滑动灵敏度不如原 polling 流畅（中断链路延迟 vs 轮询即时读取）。可选后续优化：触屏 I2C 速度 400kHz→1MHz（`SPED` 字段），未验证
+- **证据留档**：`docs/experiments/SSDT-TPL1-pin0151.dsl`（修正源码）、`SSDT-TPL1-pin0151.aml`（编译产物）、`README.md`（原理与验证方法）；诊断文档新增第 14、15 节
+- **回滚**：`boot-args` 加回 `-vi2c-force-polling` + 用 `EFI/OC/ACPI/SSDT-TPL1.aml.bak` 恢复原版 SSDT，即可回到 polling 旧行为
+- 诊断文档第 14 节已记录 VoodooI2C polling 是 Core 0 不睡的根因（commit `05c19a7`），第 15 节记录 pin 修正过程与最终数据
+
 ## v2.13.1 (2026-12-03)
 - **boot-args 调整（仅 efi-sequoia）**：去掉 `-v`，新增 `-nvmefaspm`。新值：`debug=0x100 keepsyms=1 -allow3d -disablegfxfirmware -igfxdvmt ctrsmt=full -vi2c-force-polling -nvmefaspm`
 - 原因：NVMeFix 1.1.4 在本机存在**间歇性初始化失败**，四次对照启动中带 `-v` 的两次均失败（无 `apst`/`quirks` 属性），不带 `-v` 的两次均成功（DEBUG 与 RELEASE 各一次）。**相关不等于因果，已如实记录**；RELEASE 与 DEBUG 都能正常工作，无需长期保留 DEBUG。排障时可临时加回 `-v`，接受该次启动 NVMeFix 可能失效

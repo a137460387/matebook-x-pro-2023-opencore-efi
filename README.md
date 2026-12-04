@@ -1,6 +1,6 @@
 # Huawei MateBook X Pro 2023 — OpenCore EFI
 
-**当前版本：v2.13.1**（2026-12-03）— boot-args 去掉 `-v`、新增 `-nvmefaspm`（NVMeFix 间歇性初始化与 `-v` 相关），已实机验证 `apst = Yes`。详见 [CHANGELOG.md](CHANGELOG.md)。
+**当前版本：v2.14.0**（2026-12-04）— **触控板/触屏全面切换中断模式**：修正触屏 SSDT GpioInt pin（0xF1→0x151，原厂 DSDT 推导），删除 `-vi2c-force-polling`。Core 0 从常驻活跃恢复深睡（驻留 0.5%→59%），封装 C6 首次出现。已实机验证。详见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 适用机型
 - Huawei MateBook X Pro 2023（i7-1360P / Iris Xe）
@@ -25,8 +25,8 @@
 | 声卡 | ✅ AppleALC 自定义 layout 99（CX11970，扬声器+耳机自动切换） |
 | WiFi | ✅ AirportItlwm（Intel AX211，启动自动重连 workaround） |
 | 蓝牙 | ✅ IntelBluetoothFirmware + BlueToolFixup + IntelBTPatcher（Apple 设备 + 华为 BLE 鼠标均正常；BTLEAdvFixup 已裁剪） |
-| 触控板 | ✅ VoodooI2C 自定义修复（D0上电+polling模式，手势完整） |
-| 触屏 | ✅ VoodooI2CTouchscreenHIDEventDriver（绝对坐标，SSDT-TPL1） |
+| 触控板 | ✅ VoodooI2C 中断模式（D0上电修复，手势完整） |
+| 触屏 | ✅ 中断模式（SSDT-TPL1 GpioInt pin 0x0151，原厂 DSDT 推导；灵敏度略低于 polling） |
 | 启动速度 | ✅ ~30s（reset 2s 超时优化） |
 | 睡眠 | ⚠️ 未充分验证 |
 
@@ -55,14 +55,13 @@
 
 ## 已知限制
 - AC 拔插响应 ≤10s（无 ACPI 通知，靠轮询）
-- **空闲功耗**：三系统对照 Linux 7.69W / macOS 11.79W / Windows 15.74W（放电、平衡、空闲）。封装 C-state 与 Linux 同量级（原始 MSR 0x630 实测均低个位数百分比），非缺陷。差距主因待查（GPU/显示电源管理优先）。详见 [docs/xcpm-cstate-diagnosis.md](docs/xcpm-cstate-diagnosis.md) 第 13 节
+- **空闲功耗**：v2.14.0 已修复 Core 0 常驻活跃根因（触屏 GpioInt pin 错误导致全局 polling），封装 C6 已出现。三系统对照见 [docs/xcpm-cstate-diagnosis.md](docs/xcpm-cstate-diagnosis.md) 第 13~15 节
 - 非满充充电显示和睡眠唤醒待进一步验证
 - USB 扩展坞音频需手动切换输出（macOS 设计行为，非 bug）
 - Apple Music 蓝牙耳机播放受 DRM 限制（黑苹果固有限制）
 - **内置麦克风不可用**：4ch 数字麦克风阵列走 PCH DMIC/Intel SOF（NHLT 表描述），不在 CX11970 HDA codec 上，AppleALC/VoodooHDA 均无法驱动。替代：iPhone 连续互通麦克风、USB 麦克风、蓝牙耳机 HFP。外接 3.5mm 麦克风插孔（codec pin 0x19）理论上可用但未经实测
 
 提示：华为 BLE 鼠标首次配对需长按重置键进入配对模式，清除旧 bond 后重新配对即可。
-- 日常启动不带 `-v`：带 `-v` 时 NVMeFix 可能不初始化（APST 失效）。排障可临时加回，自检 `ioreg -rc IONVMeController -w0 | grep -iE "apst|quirks"`，两键缺失即未初始化
 - WiFi 启动后需约 30s 自动重连：IO80211 scan 状态机时序竞争导致开机扫描列表为空，已用 LaunchDaemon 自动重置 workaround（见安装方法第 5 步）
 
 ## 推荐工具（非 EFI 组件）

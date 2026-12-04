@@ -3411,7 +3411,7 @@
 				AAAAAAAAAAAAAAAAAAA=
 				</data>
 				<key>boot-args</key>
-				<string>debug=0x100 keepsyms=1 -allow3d -disablegfxfirmware -igfxdvmt ctrsmt=full -vi2c-force-polling -nvmefaspm</string>
+				<string>debug=0x100 keepsyms=1 -allow3d -disablegfxfirmware -igfxdvmt ctrsmt=full -nvmefaspm</string>
 				<key>csr-active-config</key>
 				<data>
 				AwoAAA==
