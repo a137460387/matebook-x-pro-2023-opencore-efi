@@ -55,7 +55,7 @@
 
 ## 已知限制
 - AC 拔插响应 ≤10s（无 ACPI 通知，靠轮询）
-- **空闲功耗偏高**：封装 C-state 全 0%。v2.13.0 的内存 patch 已让核心进 C7、放电省 0.85W；封装仍被顶住。已实测排除 NVMe 因素（APST 启用 + PCIe L1 已开后仍全 0），阻塞点待查。诊断与证据见 [docs/xcpm-cstate-diagnosis.md](docs/xcpm-cstate-diagnosis.md) 第 7/10/11/12 节
+- **空闲功耗**：三系统对照 Linux 7.69W / macOS 11.79W / Windows 15.74W（放电、平衡、空闲）。封装 C-state 与 Linux 同量级（原始 MSR 0x630 实测均低个位数百分比），非缺陷。差距主因待查（GPU/显示电源管理优先）。详见 [docs/xcpm-cstate-diagnosis.md](docs/xcpm-cstate-diagnosis.md) 第 13 节
 - 非满充充电显示和睡眠唤醒待进一步验证
 - USB 扩展坞音频需手动切换输出（macOS 设计行为，非 bug）
 - Apple Music 蓝牙耳机播放受 DRM 限制（黑苹果固有限制）

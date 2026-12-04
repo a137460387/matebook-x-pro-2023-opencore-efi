@@ -471,3 +471,48 @@ MSR_PKG_CST_CONFIG_CONTROL = 0x74008008（locked，pkg-cstate-limit=8 unlimited�
 2. **核心 C7 patch 保留**（实测放电省 0.85W）。
 3. 后续优化优先级：**GPU/显示电源管理** > Uncore 采样期平均 ratio 与功耗关联 > 后台进程分析。
 4. 若未来要重启封装方向，需先在同一窗口内同时取原始 0x630 增量与 PKGC_C8_ENTRANCE_COUNTER 增量，区分「真没进」与「计数器问题」。
+
+---
+
+## 13. 最终收束：封装 C-state 非缺陷，Linux 同量级（2026-12-04）
+
+### 13.1 三系统功耗对照（放电、平衡/默认策略、空闲）
+
+| 系统 | 整机放电功耗 | 封装 C-state 口径 |
+|---|---|---|
+| Linux（Ubuntu 24.04，balanced） | **7.69W** | turbostat `Pkg%pc8` = 81%（**推导值**）|
+| macOS 15.8.3（APST 已开） | **11.79W** | powermetrics 直读 MSR 0x630 = 0% |
+| Windows（平衡） | **15.74W** | 未测 |
+
+### 13.2 Linux 原始 MSR 实测：真实 C8 驻留仅 1.78%
+
+```bash
+sudo rdmsr -0 0x630; sleep 10; sudo rdmsr -0 0x630
+# 000000a0eedc0e74 → 000000a10a886500
+# 增量 0x1bab84c8 = 464,352,456 周期 ÷ 2.611GHz ≈ 0.178s / 10s = 1.78%
+```
+
+- `0x631`（C9）、`0x632`（C10）恒 0 → **RPL-P 最高只到 C8**
+- turbostat 的 `Pkg%pc8` 是**多 MSR 组合推导**，不是直接读 0x630；macOS powermetrics 直读 0x630，0% 与 Linux 的 1.78% **同量级**
+- 结论：**不存在「macOS 结构性禁用封装 C8」的缺陷**，两系统真实驻留都在低个位数百分比
+
+### 13.3 本轮逆向纠正的错误口径
+
+1. `_xcpm_cpu_halt` 用于**系统睡眠/CPU 下线**，不是普通 idle 的封装入口；普通空闲走 `_xcpm_idle` + 硬件协调
+2. `deep_idle_count` 只在 BSP 从 deep-idle mwait 返回后加一，**不检查实际进入哪个 C-state**，普通空闲时为 0 是正常口径
+3. `target_residency` 单位是**纳秒**，C8 门槛 1ms、C10 2.6ms（旧文档误写为秒，差 1000 倍）
+4. `model=0xA5` 只关闭 `_xcpm_cpu_halt` 里的 C8–C10 统计读取，**不控制普通 idle 进入，也不控制 PMTelemetry**
+5. Uncore 实测会动态降频（ring ratio 0x04/0x0c/0x16 变动），**没有锁在 4.4GHz**
+
+### 13.4 4W 差距的真实来源（待查）
+
+Linux 7.69W vs macOS 11.79W 的差距**不来自封装 C-state**，候选方向：
+1. **GPU/显示电源管理**（优先）
+2. Uncore 采样期平均 ratio 与功耗关联（已排除高频锁定）
+3. 后台进程/服务差异
+
+### 13.5 最终状态
+
+- **C-state 内存 patch 保留**：核心 C7 有效，放电省 0.85W
+- **封装深睡不再投入**：与 Linux 同量级，非缺陷
+- 后续优化转向 GPU/显示电源管理
