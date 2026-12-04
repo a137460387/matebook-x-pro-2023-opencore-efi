@@ -1,5 +1,14 @@
 # Changelog
 
+## v2.14.1 (2026-12-04)
+- **触屏回退 per-controller polling**：v2.14.0 的中断模式触屏实机体验**不可用**——窗口无法拖动、点击变长按、多点触控失效。1MHz I2C 提速实验无改善，确认瓶颈为中断链路结构性延迟（非总线速度）
+- **改动（两套 EFI 同步）**：`DeviceProperties → Add` 新增 `PciRoot(0x0)/Pci(0x15,0x1)` → `force-polling` = DATA `01000000`（仅触屏所在 I2C1 控制器强制 polling）。触控板 I2C0 保持中断模式不受影响
+- **最终形态**：触控板 = 中断模式（无功耗代价）；触屏 = per-controller polling（流畅，轮询线程常驻）。全局 `-vi2c-force-polling` 维持删除状态
+- **功耗影响**：触屏轮询线程常驻 Core 0 → 封装深睡再次被顶 → 整机回到约 11.8W 档。v2.14.0 的省电收益（Core 0 深睡 48~59%、封装 C6 4.5~5.5%）仅在**不用触屏**时可获得：删该 DeviceProperty 即切回中断模式，或删 SSDT-TPL1 注入彻底禁用触屏。三模式切换成本 = 单条配置改动 + 重启
+- SSDT-TPL1 维持 pin 0x0151 修正版（polling 模式下 pin 不参与，但修正值保留以免未来回归）
+- **回滚**：删除 `PciRoot(0x0)/Pci(0x15,0x1)` 条目即回到 v2.14.0 中断模式
+- 完整决策链见 [docs/xcpm-cstate-diagnosis.md](docs/xcpm-cstate-diagnosis.md) 第 16 节
+
 ## v2.14.0 (2026-12-04)
 - **触控板/触屏全面切换到中断模式（VoodooI2C polling → interrupt），修复 Core 0 常驻活跃与约 4W 功耗差距**。已实机验证：触控板正常、触屏正常、Core 0 驻留从 0.5% 升至 48.7~59.1%、封装 C-state 从全 0 升至 28.6~30.9%（首次稳定出现 C6 4.5~5.5%）
 - **根因链**：手写 `SSDT-TPL1` 的 `GpioInt` pin `0x00F1`（241）与原厂 DSDT `GNUM(0x090E0011)` 计算结果 `0x0151`（337，`GPCL[14][8]=0x0140 + 0x11`）不符 → VoodooI2C 中断注册错误引脚 → 触屏中断无数据 → 全局 `-vi2c-force-polling` 被迫启用 → 内核线程常驻 Core 0 → 封装深睡被顶 → 整机多耗约 4W（Linux 对照 7.69W vs macOS 11.79W）

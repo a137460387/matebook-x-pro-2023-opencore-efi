@@ -1,6 +1,6 @@
 # Huawei MateBook X Pro 2023 — OpenCore EFI
 
-**当前版本：v2.14.0**（2026-12-04）— **触控板/触屏全面切换中断模式**：修正触屏 SSDT GpioInt pin（0xF1→0x151，原厂 DSDT 推导），删除 `-vi2c-force-polling`。Core 0 从常驻活跃恢复深睡（驻留 0.5%→59%），封装 C6 首次出现。已实机验证。详见 [CHANGELOG.md](CHANGELOG.md)。
+**当前版本：v2.14.1**（2026-12-04）— 触控板中断模式 + 触屏 per-controller polling 定稿：v2.14.0 的全中断模式触屏体验不可用（中断链路延迟），触屏单独回退 polling。详见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 适用机型
 - Huawei MateBook X Pro 2023（i7-1360P / Iris Xe）
@@ -26,7 +26,7 @@
 | WiFi | ✅ AirportItlwm（Intel AX211，启动自动重连 workaround） |
 | 蓝牙 | ✅ IntelBluetoothFirmware + BlueToolFixup + IntelBTPatcher（Apple 设备 + 华为 BLE 鼠标均正常；BTLEAdvFixup 已裁剪） |
 | 触控板 | ✅ VoodooI2C 中断模式（D0上电修复，手势完整） |
-| 触屏 | ✅ 中断模式（SSDT-TPL1 GpioInt pin 0x0151，原厂 DSDT 推导；灵敏度略低于 polling） |
+| 触屏 | ✅ per-controller polling（中断模式经实测灵敏度不可用，见诊断文档第 16 节） |
 | 启动速度 | ✅ ~30s（reset 2s 超时优化） |
 | 睡眠 | ⚠️ 未充分验证 |
 
