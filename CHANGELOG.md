@@ -2,7 +2,8 @@
 
 ## docs: 指纹 / Apple Watch 自动解锁诊断 (2026-12-07)
 - 新增 [docs/fingerprint-macos-diagnosis.md](docs/fingerprint-macos-diagnosis.md)：macOS 指纹解锁与 Apple Watch 自动解锁可行性全链路诊断，纯文档、无 EFI 改动
-- **三条免密解锁图形桌面的路均以实测证据关闭**：① 登录/锁屏/装软件授权弹窗刷指纹不可能（无 Secure Enclave，硬件缺失，与越狱/关 SIP 无关）；② Apple Watch 自动解锁不可用（Intel AX211 无 AWDL，锁屏实测 `SFAutoUnlockErrorDomain Code=103 "AWDL info exchange failed"`、`awdlRangingTime=0`、`withinRange=false`）；③ 雷电外置博通卡补 AWDL 不成立（`Thunderbolt/USB4: No drivers are loaded.`、无 `AppleThunderboltNHI`、无 PCIe 隧道）
+- **三条免密解锁图形桌面的路均以实测证据关闭**：① 登录/锁屏/装软件授权弹窗刷指纹不可能（无 Secure Enclave，硬件缺失，与越狱/关 SIP 无关）；② Apple Watch 自动解锁不可用（转圈可见但约 9s 后回退密码框，断点为 `didConnectToPeer` BLE 连手表 10s 超时 + `awdlBringUpTime=0`/`awdlRangingTime=0` 安全测距未启动，`SFAutoUnlockErrorDomain Code=103`）；③ 雷电外置博通卡补 AWDL 不成立（`Thunderbolt/USB4: No drivers are loaded.`、无 `AppleThunderboltNHI`、无 PCIe 隧道）
+- **勘误**：初版曾判定「Intel 网卡无 AWDL、AirDrop 预计不可用」，已被实机证伪——本机隔空投送双向传文件成功，AWDL 数据链路正常。自动解锁的断点在「自动解锁特有的持续 BLE 连接 + AWDL 安全测距」，与「AWDL 完全不可用」不是一回事。文档已按实测修正并加勘误标注
 - **唯一尚存但未达成方向**：终端 `sudo` 指纹（PAM 可插自写 module），前提是先驱动 Goodix SPI 控制器（8086:51aa）；该控制器 macOS 下 BAR0 MMIO 全读 `0xffffffff`，Apple 原生 `AppleIntelLpssGspi`（`IOPCIMatch 0x80208086&0xc230ffff`）不匹配本芯片（`0x51aa & 0xc230 = 0x4020 ≠ 0x8020`），下一步决定性实验需从只读转为写 LPSS private register（BAR0+0x200/0x204）唤醒
 - **Linux 对照**：同一颗 Goodix GDIX51C0 在 Linux libfprint 下已验证可用（录入 + verify-match），证明障碍仅在 macOS 侧
 - 附带：README「已知限制」新增指纹条目
