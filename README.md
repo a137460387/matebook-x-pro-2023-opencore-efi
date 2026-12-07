@@ -1,6 +1,6 @@
 # Huawei MateBook X Pro 2023 — OpenCore EFI
 
-**当前版本：v2.14.1**（2026-12-04）— 触控板中断模式 + 触屏 per-controller polling 定稿：v2.14.0 的全中断模式触屏体验不可用（中断链路延迟），触屏单独回退 polling。详见 [CHANGELOG.md](CHANGELOG.md)。
+**当前版本：v2.14.2**（2026-12-08）— 修复 OpenCore 界面不插盘黑屏（华为固件不初始化 GOP，`DirectGopRendering=true` 让 OC 直接接管画屏）。详见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 适用机型
 - Huawei MateBook X Pro 2023（i7-1360P / Iris Xe）
@@ -55,6 +55,7 @@
 
 ## 已知限制
 - AC 拔插响应 ≤10s（无 ACPI 通知，靠轮询）
+- **OpenCore 界面不插盘黑屏（已修）**：华为固件引导内置盘时不初始化 UEFI GOP，OC 的图形/文本界面均画不出（仅黑屏+进度条，但 picker 逻辑正常、空格可截停）；插 USB 盘启动时固件走完整初始化故能正常显示。根因不在 config——同一套 OC.efi + 同一显示配置，插盘清晰、不插盘黑屏。修法：`UEFI→Output→DirectGopRendering=true`（让 OC 自己接管直接画屏，不依赖固件 GOP），单此一项即可，无需改分辨率/PickerMode/TextRenderer。重装或 EFI 还原后若复现黑屏，先查这一项
 - **空闲功耗**：v2.14.0 已修复 Core 0 常驻活跃根因（触屏 GpioInt pin 错误导致全局 polling），封装 C6 已出现。三系统对照见 [docs/xcpm-cstate-diagnosis.md](docs/xcpm-cstate-diagnosis.md) 第 13~15 节
 - 非满充充电显示和睡眠唤醒待进一步验证
 - USB 扩展坞音频需手动切换输出（macOS 设计行为，非 bug）

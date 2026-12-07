@@ -1,5 +1,14 @@
 # Changelog
 
+## v2.14.2 (2026-12-08)
+- **修复 OpenCore 界面不插盘黑屏**：日常（不插 USB 盘）开机只有进度条、无 OC 选择界面；插 U350/外接盘时界面清晰正常
+- **根因**：华为固件引导内置盘时不初始化 UEFI GOP → OC 图形(OpenCanopy)和文本(BuiltinText)界面都画不出，仅黑屏；但引导逻辑正常（空格可截停 picker、超时自动进默认项）。插 USB 盘启动触发固件完整初始化故能显示。证实非 config 问题：同一 `OpenCore.efi`/`BOOTx64.efi`（sha256 一致）+ 同一显示配置，插盘清晰、不插盘黑屏，唯一变量是固件引导路径
+- **改动（efi-sequoia）**：`UEFI→Output→DirectGopRendering` = `false → true`（OC 直接接管画屏，不依赖固件 GOP）。单此一项即修复，分辨率保持 `Max`、`PickerMode=External`、`TextRenderer=BuiltinGraphics` 均不变
+- **排错留档**：先后试过 PickerMode(External→Builtin)、TextRenderer(→BuiltinText)、Resolution(Max→1920x1080)、ForceResolution、ClearScreenOnModeSwitch 均无效——均非根因；`DirectGopRendering=true` 是唯一有效项。华为 BIOS 无 Fast Boot 类开关，固件侧无法关
+- 已实机验证（2026-12-08，不插盘重启）：OC 界面以原生 Max 分辨率清晰显示，可正常选启动项
+- **回滚**：`DirectGopRendering` 改回 `false` 即恢复旧行为
+- efi-tahoe 未改动（未实机验证）
+
 ## docs: 指纹 / Apple Watch 自动解锁诊断 (2026-12-07)
 - 新增 [docs/fingerprint-macos-diagnosis.md](docs/fingerprint-macos-diagnosis.md)：macOS 指纹解锁与 Apple Watch 自动解锁可行性全链路诊断，纯文档、无 EFI 改动
 - **三条免密解锁图形桌面的路均以实测证据关闭**：① 登录/锁屏/装软件授权弹窗刷指纹不可能（无 Secure Enclave，硬件缺失，与越狱/关 SIP 无关）；② Apple Watch 自动解锁不可用（转圈可见但约 9s 后回退密码框，断点为 `didConnectToPeer` BLE 连手表 10s 超时 + `awdlBringUpTime=0`/`awdlRangingTime=0` 安全测距未启动，`SFAutoUnlockErrorDomain Code=103`）；③ 雷电外置博通卡补 AWDL 不成立（`Thunderbolt/USB4: No drivers are loaded.`、无 `AppleThunderboltNHI`、无 PCIe 隧道）
