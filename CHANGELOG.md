@@ -6,6 +6,7 @@
 - **改动（efi-sequoia）**：`UEFI→Output→DirectGopRendering` = `false → true`（OC 直接接管画屏，不依赖固件 GOP）。单此一项即修复，分辨率保持 `Max`、`PickerMode=External`、`TextRenderer=BuiltinGraphics` 均不变
 - **排错留档**：先后试过 PickerMode(External→Builtin)、TextRenderer(→BuiltinText)、Resolution(Max→1920x1080)、ForceResolution、ClearScreenOnModeSwitch 均无效——均非根因；`DirectGopRendering=true` 是唯一有效项。华为 BIOS 无 Fast Boot 类开关，固件侧无法关
 - 已实机验证（2026-12-08，不插盘重启）：OC 界面以原生 Max 分辨率清晰显示，可正常选启动项
+- **U350/1401 救援盘已同步**：其 OC config 同样设为 `DirectGopRendering=true`（备份 `config.plist.bak-v2142`），其余设置（boot-args/Target=67 等旧配置）保持原样未动。该盘原本插盘启动即可正常显示，同步仅为配置统一
 - **回滚**：`DirectGopRendering` 改回 `false` 即恢复旧行为
 - efi-tahoe 未改动（未实机验证）
 
