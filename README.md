@@ -60,6 +60,7 @@
 - USB 扩展坞音频需手动切换输出（macOS 设计行为，非 bug）
 - Apple Music 蓝牙耳机播放受 DRM 限制（黑苹果固有限制）
 - **内置麦克风不可用**：4ch 数字麦克风阵列走 PCH DMIC/Intel SOF（NHLT 表描述），不在 CX11970 HDA codec 上，AppleALC/VoodooHDA 均无法驱动。替代：iPhone 连续互通麦克风、USB 麦克风、蓝牙耳机 HFP。外接 3.5mm 麦克风插孔（codec pin 0x19）理论上可用但未经实测
+- **指纹解锁不可用**：登录/锁屏/装软件授权弹窗刷指纹**不可能**（无 Secure Enclave，硬件缺失）；Apple Watch 自动解锁**不可用**（Intel AX211 无 AWDL，实测 `AWDL info exchange failed`）；雷电外置博通卡补 AWDL 也不成立（macOS 未加载雷电驱动、无 PCIe 隧道）。唯一尚存但未达成的方向是终端 `sudo` 指纹，前提是先驱动 Goodix SPI 控制器（8086:51aa），而该控制器在 macOS 下 MMIO 全 1 不响应。同一颗硬件在 **Linux 下已验证可用**。完整证据链见 [docs/fingerprint-macos-diagnosis.md](docs/fingerprint-macos-diagnosis.md)
 
 提示：华为 BLE 鼠标首次配对需长按重置键进入配对模式，清除旧 bond 后重新配对即可。
 - WiFi 启动后需约 30s 自动重连：IO80211 scan 状态机时序竞争导致开机扫描列表为空，已用 LaunchDaemon 自动重置 workaround（见安装方法第 5 步）

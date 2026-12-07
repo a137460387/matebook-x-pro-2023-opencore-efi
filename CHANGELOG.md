@@ -1,5 +1,12 @@
 # Changelog
 
+## docs: 指纹 / Apple Watch 自动解锁诊断 (2026-12-07)
+- 新增 [docs/fingerprint-macos-diagnosis.md](docs/fingerprint-macos-diagnosis.md)：macOS 指纹解锁与 Apple Watch 自动解锁可行性全链路诊断，纯文档、无 EFI 改动
+- **三条免密解锁图形桌面的路均以实测证据关闭**：① 登录/锁屏/装软件授权弹窗刷指纹不可能（无 Secure Enclave，硬件缺失，与越狱/关 SIP 无关）；② Apple Watch 自动解锁不可用（Intel AX211 无 AWDL，锁屏实测 `SFAutoUnlockErrorDomain Code=103 "AWDL info exchange failed"`、`awdlRangingTime=0`、`withinRange=false`）；③ 雷电外置博通卡补 AWDL 不成立（`Thunderbolt/USB4: No drivers are loaded.`、无 `AppleThunderboltNHI`、无 PCIe 隧道）
+- **唯一尚存但未达成方向**：终端 `sudo` 指纹（PAM 可插自写 module），前提是先驱动 Goodix SPI 控制器（8086:51aa）；该控制器 macOS 下 BAR0 MMIO 全读 `0xffffffff`，Apple 原生 `AppleIntelLpssGspi`（`IOPCIMatch 0x80208086&0xc230ffff`）不匹配本芯片（`0x51aa & 0xc230 = 0x4020 ≠ 0x8020`），下一步决定性实验需从只读转为写 LPSS private register（BAR0+0x200/0x204）唤醒
+- **Linux 对照**：同一颗 Goodix GDIX51C0 在 Linux libfprint 下已验证可用（录入 + verify-match），证明障碍仅在 macOS 侧
+- 附带：README「已知限制」新增指纹条目
+
 ## v2.14.1 (2026-12-04)
 - **触屏回退 per-controller polling**：v2.14.0 的中断模式触屏实机体验**不可用**——窗口无法拖动、点击变长按、多点触控失效。1MHz I2C 提速实验无改善，确认瓶颈为中断链路结构性延迟（非总线速度）
 - **改动（两套 EFI 同步）**：`DeviceProperties → Add` 新增 `PciRoot(0x0)/Pci(0x15,0x1)` → `force-polling` = DATA `01000000`（仅触屏所在 I2C1 控制器强制 polling）。触控板 I2C0 保持中断模式不受影响
