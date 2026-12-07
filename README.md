@@ -61,6 +61,7 @@
 - USB 扩展坞音频需手动切换输出（macOS 设计行为，非 bug）
 - Apple Music 蓝牙耳机播放受 DRM 限制（黑苹果固有限制）
 - **内置麦克风不可用**：4ch 数字麦克风阵列走 PCH DMIC/Intel SOF（NHLT 表描述），不在 CX11970 HDA codec 上，AppleALC/VoodooHDA 均无法驱动。替代：iPhone 连续互通麦克风、USB 麦克风、蓝牙耳机 HFP。外接 3.5mm 麦克风插孔（codec pin 0x19）理论上可用但未经实测
+- **雷电协议隧道未定论**：BIOS「雷电和USB端口」已打开、PCIe 根口 `TRP0`/`TRP2` 存在且 ACPI `_STA=15`，但 ACPI/PCI 无 NHI 节点、`AppleThunderboltNHI` 不加载。手头的 "USB4/雷电兼容" NVMe 硬盘盒实为 Realtek RTL9210 纯 USB 桥（`Protocol: USB`、5Gb/s、UAS），不能用于验证雷电。**需真雷电设备（Intel JHL 桥）复测才能定论**。USB-C 常规外设不受影响；雷电显卡坞/存储阵列/菊花链显示器暂不可用。详见 [docs/thunderbolt-usb4-diagnosis.md](docs/thunderbolt-usb4-diagnosis.md)
 - **指纹解锁 / Apple Watch 自动解锁不可用**：登录/锁屏/装软件授权弹窗刷指纹**不可能**（无 Secure Enclave，硬件缺失）。Apple Watch 自动解锁**实测不可用**：隔空投送双向可用（AWDL 数据链路正常），但自动解锁所需的「持续 BLE 连接手表 + AWDL 安全测距」10 秒超时、测距计时全 0（`SFAutoUnlockErrorDomain Code=103`），属驱动级缺失；雷电外置博通卡补 AWDL 也不成立（macOS 未加载雷电驱动、无 PCIe 隧道）。唯一尚存但未达成的方向是终端 `sudo` 指纹，前提是先驱动 Goodix SPI 控制器（8086:51aa），而该控制器在 macOS 下 MMIO 全 1 不响应。同一颗硬件在 **Linux 下已验证可用**。完整证据链见 [docs/fingerprint-macos-diagnosis.md](docs/fingerprint-macos-diagnosis.md)
 
 提示：华为 BLE 鼠标首次配对需长按重置键进入配对模式，清除旧 bond 后重新配对即可。

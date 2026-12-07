@@ -1,5 +1,12 @@
 # Changelog
 
+## docs: 雷电 / USB4 口能力诊断 (2026-12-08)
+- 新增 [docs/thunderbolt-usb4-diagnosis.md](docs/thunderbolt-usb4-diagnosis.md)，纯文档、无 EFI 改动
+- **结论：未定论，缺真雷电设备验证**。已确认：BIOS 雷电开关打开、`TRP0`/`TRP2` 根口存在且 ACPI `_STA=15`、支持热插拔；但 ACPI/PCI 层**无 NHI 节点**、`AppleThunderboltNHI` 不加载、根口 `LinkStatus=0x1001`（width=0）
+- **关键排除**：测试用的 ACASIS TBU405Pro "USB4/雷电兼容" NVMe 盒实为 **Realtek RTL9210 纯 USB 桥**（`Protocol: USB`、`VID 0bda PID 9210`、UAS/SCSI、5Gb/s、挂 PCH xHCI `SS02`），物理上无雷电隧道能力，**不能用于验证雷电**。此结论修正了此前"雷电不可用"的过早判断
+- 后续需真雷电设备（Intel JHL 桥）复测；若仍无 NHI/width=0，则判定固件不暴露雷电隧道（软件层无解）
+- 同步修正 [docs/fingerprint-macos-diagnosis.md](docs/fingerprint-macos-diagnosis.md) 第 6 节措辞（雷电外置博通方案不可行的理由改为"即便雷电通也叠加多重墙"，而非断言雷电不可用）；README 已知限制新增雷电条目
+
 ## v2.14.2 (2026-12-08)
 - **修复 OpenCore 界面不插盘黑屏**：日常（不插 USB 盘）开机只有进度条、无 OC 选择界面；插 U350/外接盘时界面清晰正常
 - **根因**：华为固件引导内置盘时不初始化 UEFI GOP → OC 图形(OpenCanopy)和文本(BuiltinText)界面都画不出，仅黑屏；但引导逻辑正常（空格可截停 picker、超时自动进默认项）。插 USB 盘启动触发固件完整初始化故能显示。证实非 config 问题：同一 `OpenCore.efi`/`BOOTx64.efi`（sha256 一致）+ 同一显示配置，插盘清晰、不插盘黑屏，唯一变量是固件引导路径

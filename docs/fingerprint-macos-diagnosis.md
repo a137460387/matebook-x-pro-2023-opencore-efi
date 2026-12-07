@@ -97,15 +97,13 @@ Linux 对照：**libfprint GDIX51C0 驱动已验证可用**（录入 + verify-ma
 
 在「手表 App / 系统蓝牙」中移除手表后重新配对，清掉可能的陈旧 BLE bond。若 `didConnectToPeer` 超时由陈旧配对记录导致，此举或有改善；但 AWDL 安全测距这层若驱动不支持，仍然失败。**不保证有效**。
 
-## 6. 雷电外置博通卡补 AWDL（不成立）
+## 6. 雷电外置博通卡补 AWDL（不可行，但与雷电是否可用无关）
 
-设想用雷电外置 PCIe 扩展坞接原生博通卡补上 AWDL。实测否决：
+设想用雷电外置 PCIe 扩展坞接原生博通卡补上 AWDL。
 
-- `system_profiler SPThunderboltDataType` → **`Thunderbolt/USB4: No drivers are loaded.`**
-- `SPUSBDataType` 仅见 `AppleUSBXHCIPCI` / `AppleUSBXHCISPT`，**无 `AppleThunderboltNHI`**（PCIe 隧道核心栈未起）。
-- 硬件确有 TBT4 能力（i7-1360P；`UsbHostControllerUSB4LPMPolicy=1`），但 macOS 未加载雷电驱动 → **无 PCIe 隧道** → 外置 PCIe 博通卡无法被枚举为网卡。
-
-**待验证**：黑苹果强行驱动雷电 PCIe 隧道（特定 ACPI SSDT + 被 macOS 认可的雷电控制器）难度极高，且即便通了还叠加外置 WiFi 卡热插拔枚举失败、SMBIOS 身份墙等多重不确定，实际可行性极低。
+- 实测：`system_profiler SPThunderboltDataType` → `Thunderbolt/USB4: No drivers are loaded.`；无 `AppleThunderboltNHI`。
+- **但雷电协议是否可用尚未定论**（缺真雷电设备验证，ACPI 无 NHI 是不利信号）。详见 [thunderbolt-usb4-diagnosis.md](thunderbolt-usb4-diagnosis.md)。
+- **即使雷电隧道可用，此方案仍不可行**：外置 WiFi 卡热插拔枚举常失败、SMBIOS 身份墙（`IDS device not cloud paired`）仍在、AWDL 安全测距还受驱动支持限制。多重不确定叠加，可行性极低。
 
 另注：机内无线位为 **CNVi 接口**（Intel 专用），与博通 PCIe 卡物理不兼容，无法内部换卡。
 
