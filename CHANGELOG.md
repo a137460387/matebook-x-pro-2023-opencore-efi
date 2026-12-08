@@ -1,5 +1,13 @@
 # Changelog
 
+## docs: 睡眠/唤醒诊断（S3 固件缺陷，睡眠关闭）(2026-12-08)
+- 新增 [docs/sleep-s3-diagnosis.md](docs/sleep-s3-diagnosis.md)，纯文档、无 EFI 改动
+- **结论：睡眠不可用，保持 `SleepDisabled=1`**。S3 能进入，但唤醒死在固件阶段 `0x0000001F : EFI/Bootrom Failure after last point of entry to sleep`，两次复现只能强制关机
+- **排除法**（均实测）：休眠镜像（`hibernatemode 0` 仍 `0x1F`）、USB 有线网卡（拔掉仍失败）、网络/电源唤醒源（`womp=0 acwake=0` 仍失败）、`SSDT-RTCAWAC`（RTC 正常枚举无 AWAC 残留）
+- **S4 替代也失败**：`hibernatemode 25` 断电休眠唤醒后变全新开机、`sleepimage` 未还原
+- 残余嫌疑（USB `_PRW` GPE 0x69/0x6D、DSDT `_WAK`/`_PTS`）均在固件侧，运行时/ACPI 改不动，高阶 DSDT 改法成功率低且风险高，未执行
+- README 功能状态表「睡眠」由「未充分验证」改为「不可用」+ 已知限制新增睡眠条目
+
 ## docs: 雷电 / USB4 口能力诊断 (2026-12-08)
 - 新增 [docs/thunderbolt-usb4-diagnosis.md](docs/thunderbolt-usb4-diagnosis.md)，纯文档、无 EFI 改动
 - **结论：未定论，缺真雷电设备验证**。已确认：BIOS 雷电开关打开、`TRP0`/`TRP2` 根口存在且 ACPI `_STA=15`、支持热插拔；但 ACPI/PCI 层**无 NHI 节点**、`AppleThunderboltNHI` 不加载、根口 `LinkStatus=0x1001`（width=0）
